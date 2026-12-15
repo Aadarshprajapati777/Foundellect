@@ -40,7 +40,7 @@ accept browser identity or unsigned local requests. Keep all secrets out of Git.
 1. Resolve the [platform gates](docs/IMPLEMENTATION_STATUS.md). Use an authorized
    developer account and a dedicated development site. Set `FORGE_APP_ID` and
    `FOUNDELLECT_REMOTE` (the HTTPS origin of the remote) in the CLI environment.
-2. From `apps/forge-app` run `forge lint`. Require a clean result before an
+2. From `apps/forge-app` run `npm run preflight`. Require a clean result before an
    approved development deployment and test installation. Check requested
    Jira and Teamwork Graph grants with a site admin.
 3. Open the project page and the new Jira issue view. For older views use
@@ -55,3 +55,21 @@ accept browser identity or unsigned local requests. Keep all secrets out of Git.
 The Custom UI needs Forge bridge context, not a standalone development
 server. Disconnected states are intentional. Never retry an uncertain Jira
 comment without first checking the issue and audit history.
+
+### Forge CLI on Windows
+
+From the repository root, if using the workspace-local tools:
+
+```powershell
+$env:Path = "$PWD\.tools\node24\node_modules\node\bin;$PWD\.tools\node_modules\.bin;$env:Path"
+forge.cmd login
+forge.cmd whoami
+```
+
+For a fresh checkout install the supported Node version and Forge CLI 16.1.0
+first. [Register](https://developer.atlassian.com/platform/forge/cli-reference/register/)
+only once, after selecting the owning developer space. Registration writes the
+app ARI to the manifest. Keep that ARI for subsequent runs and do not repeat
+registration to fix a lint failure. If using the committed environment-based
+manifest, supply that same ARI as `FORGE_APP_ID`. The preflight does not
+register, deploy, install, modify the manifest or approve any lint findings.

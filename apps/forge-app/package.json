@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "preflight": "npm run check && npm run build && forge whoami --non-interactive && forge lint -e development --non-interactive",
     "check": "tsc --noEmit && tsx --test tests/*.test.ts",
     "build": "npm --prefix static/Foundellect-ui run build"
   },
@@ -14,6 +15,7 @@
   "devDependencies": {
     "@types/node": "24.19.5",
     "tsx": "4.23.16",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "yaml": "2.9.1"
   }
 }

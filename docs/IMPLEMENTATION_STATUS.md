@@ -79,11 +79,14 @@ test tenant and remote hosting. No deployment or bonus claims.
 
 ### Platform gates
 
-Forge CLI 16.1.0 needs login for `forge lint`. Its bundled manifest validator
-13.10.0 and 13.11.0-next.6 reject `app.rovo` although the official manifest
-reference documents it. An offline diagnostic with only that block omitted,
-a non-routable URL and an ephemeral schema-test app ARI passed. This is NOT
-validation of the checked-in manifest. Keep the metadata, recheck the CLI
-and resolve the discrepancy before deploying. Do not bypass validation.
+2026-12-16: the standalone `@forge/manifest` schema (13.10.0 and
+13.11.0-next.6) rejects [documented app.rovo metadata](https://developer.atlassian.com/platform/forge/manifest-reference/).
+This is not a Forge CLI rejection. CLI 16.1.0's `@forge/lint` uses local
+manifest rules plus an authenticated server-side predeployment check for
+schema validation. See the [matching developer report](https://community.developer.atlassian.com/t/104841).
+Keep the complete manifest. Contract tests check metadata and skill/tool
+wiring, not platform acceptance. `forge whoami` returned not logged in.
+`npm run preflight` must pass with the real app registration and HTTPS remote
+before deployment; no live lint, installation or API validation yet.
 
 Review remaining transitive npm audit findings in both packages before release.
