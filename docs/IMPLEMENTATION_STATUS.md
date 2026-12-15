@@ -120,8 +120,11 @@ Forge 16.1.0 and Node 24.22.1 still reports "Not logged in". Preflight
 passed 14 tests and the production UI build, stopping at the identity check.
 Direct `environments list` and `lint -e development` stopped during manifest
 interpolation: `FORGE_APP_ID` is unset. `FOUNDELLECT_REMOTE` is also unset.
-Registration status is unknown, not evidence that a new app is needed.
-Run `scripts/forge-check.ps1` in the authenticated terminal with both real
-values. No server-side lint, deployment, installation or live writes verified.
+The owner confirmed Foundellect was not registered. The subsequent user-side
+check and a plain local `forge.cmd whoami` both returned "Not logged in".
+`scripts/forge-register.ps1` supports interactive first registration without
+writing to the application manifest. Registration is not yet confirmed.
+Run `scripts/forge-check.ps1` after registration with the real remote origin.
+No server-side lint, deployment, installation or live writes verified.
 
 Review remaining transitive npm audit findings in both packages before release.

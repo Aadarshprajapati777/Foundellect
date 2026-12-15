@@ -103,6 +103,16 @@ forge.cmd login
 forge.cmd whoami
 ```
 
+For the **first registration only**, after checking that the owning developer
+space does not already contain Foundellect, run `.\scripts\forge-register.ps1`
+from the root. It uses the interactive CLI login if needed and leaves all
+developer-space and terms prompts to you. Use `-WhatIf` to preview instead.
+The CLI writes the new app ARI into `.tools\registration\manifest.yml`, which
+is ignored by Git and **never** used for deployment. The checker reads this
+ARI automatically. If registration is interrupted, check the developer console
+before retrying: an app may have been created even if the command failed.
+All preflight linting and deployment must use `apps\forge-app\manifest.yml`.
+
 If the IDE terminal is authenticated but an automation session is not, run
 `.\scripts\forge-check.ps1` from the repository root in the authenticated
 PowerShell session. The script uses the same local `forge.cmd`, checks the
