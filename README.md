@@ -103,6 +103,14 @@ forge.cmd login
 forge.cmd whoami
 ```
 
+If the IDE terminal is authenticated but an automation session is not, run
+`.\scripts\forge-check.ps1` from the repository root in the authenticated
+PowerShell session. The script uses the same local `forge.cmd`, checks the
+two manifest inputs, lists the app environments and runs preflight. It never
+copies credentials or registers, deploys or installs anything. Set the two
+inputs in that shell using the existing app ARI from the developer console
+and the actual remote HTTPS origin. Do not substitute the Jira site URL.
+
 For a fresh checkout install the supported Node version and Forge CLI 16.1.0
 first. [Register](https://developer.atlassian.com/platform/forge/cli-reference/register/)
 only once, after selecting the owning developer space. Registration writes the

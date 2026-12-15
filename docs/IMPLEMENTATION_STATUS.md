@@ -114,8 +114,14 @@ This is not a Forge CLI rejection. CLI 16.1.0's `@forge/lint` uses local
 manifest rules plus an authenticated server-side predeployment check for
 schema validation. See the [matching developer report](https://community.developer.atlassian.com/t/104841).
 Keep the complete manifest. Contract tests check metadata and skill/tool
-wiring, not platform acceptance. `forge whoami` returned not logged in.
-`npm run preflight` must pass with the real app registration and HTTPS remote
-before deployment; no live lint, installation or API validation yet.
+wiring, not platform acceptance. The owner's interactive PowerShell login and
+`forge.cmd whoami` succeeded. The agent's PowerShell with the same local
+Forge 16.1.0 and Node 24.22.1 still reports "Not logged in". Preflight
+passed 14 tests and the production UI build, stopping at the identity check.
+Direct `environments list` and `lint -e development` stopped during manifest
+interpolation: `FORGE_APP_ID` is unset. `FOUNDELLECT_REMOTE` is also unset.
+Registration status is unknown, not evidence that a new app is needed.
+Run `scripts/forge-check.ps1` in the authenticated terminal with both real
+values. No server-side lint, deployment, installation or live writes verified.
 
 Review remaining transitive npm audit findings in both packages before release.
