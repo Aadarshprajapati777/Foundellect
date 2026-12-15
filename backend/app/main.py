@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.auth.forge import Identity, authenticate
 
@@ -29,13 +29,24 @@ class Proposal(BaseModel):
 
 
 class Decision(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     action: Literal["approve", "reject", "succeeded", "uncertain", "failed"]
     proposal: Proposal
+    comment_id: str | None = Field(default=None, pattern=r"^[1-9][0-9]{0,29}$")
+
+    @model_validator(mode="after")
+    def check_receipt(self):
+        if self.action == "succeeded" and not self.comment_id:
+            raise ValueError("A Jira comment receipt is required")
+        if self.comment_id and self.action not in ("succeeded", "uncertain"):
+            raise ValueError("Unexpected comment receipt")
+        return self
 
 
 class Receipt(BaseModel):
     id: UUID
     status: str
+    comment_id: str | None = None
 
 
 @app.middleware("http")
@@ -66,11 +77,11 @@ def transact(user: Annotated[Identity, Depends(authenticate)], request: Request)
 Transaction = Annotated[tuple, Depends(transact, scope="function")]
 
 
-def audit(tx, row, action):
+def audit(tx, row, action, comment_id=None):
     db, workspace, actor, correlation = tx
-    db.execute("INSERT INTO audit_event(workspace_id,actor,target,action,approval_id,correlation_id)"
-               " VALUES (%s,%s,%s,%s,%s,%s)",
-               (workspace, actor, row["payload"]["issue"], action, row["id"], correlation))
+    db.execute("INSERT INTO audit_event(workspace_id,actor,target,action,approval_id,correlation_id,comment_id)"
+               " VALUES (%s,%s,%s,%s,%s,%s,%s)",
+               (workspace, actor, row["payload"]["issue"], action, row["id"], correlation, comment_id))
 
 
 @app.post("/api/v1/approvals", response_model=Receipt)
@@ -113,5 +124,5 @@ def transition(approval_id: UUID, decision: Decision, tx: Transaction):
         raise HTTPException(409, "No matching execution")
     db.execute("UPDATE approval SET status=%s, approver=CASE WHEN %s='executing' THEN requester "
                "ELSE approver END WHERE id=%s AND workspace_id=%s AND requester=%s", (status, status, *args))
-    audit(tx, row, status)
-    return Receipt(id=approval_id, status=status)
+    audit(tx, row, status, decision.comment_id)
+    return Receipt(id=approval_id, status=status, comment_id=decision.comment_id)

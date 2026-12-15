@@ -76,7 +76,10 @@ function App() {
   function decide(action:"approve"|"reject") {
     const request = {...preview,action};
     setPreview(undefined);
-    void run<{status:string}>("decide",request,({status}) => setNotice(outcomes[status] ?? outcomes.uncertain));
+    void run<{status:string;comment_id?:string}>("decide",request,({status,comment_id}) =>
+      setNotice(status === "succeeded" && comment_id
+        ? `Jira confirmed comment ${comment_id} on ${request.issue}.`
+        : outcomes[status] ?? outcomes.uncertain));
   }
 
   const work = report?.work[0];

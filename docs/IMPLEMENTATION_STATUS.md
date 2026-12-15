@@ -81,6 +81,12 @@ test tenant and remote hosting. No deployment or bonus claims.
 - FR-031 to 032: PostgreSQL approval transitions, workspace RLS and signed
   test tokens exercised. Live FIT principal, audit history UI, role policy,
   reconciliation of uncertain results and retention still pending.
+- FR-007/031: migration 002 stores the Jira comment ID on the audit event.
+  The resolver requires HTTP 201, a separate user-context GET of that comment,
+  matching ID, author and approved text, and a matching persisted receipt
+  before reporting success. Ambiguous responses do not cause a second POST.
+  Local validation: 12 TypeScript tests, production UI build and 6 Python
+  tests against PostgreSQL 16. No live comment has been posted or verified.
 - Unstarted rows remain sequenced behind the installed launch-risk workflow
   (SRS 23.3). No simulated data or substitute service in the application.
 

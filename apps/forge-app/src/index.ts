@@ -10,14 +10,15 @@ const identity = z.object({cloudId:z.uuid(),accountId:z.string().min(1)});
 const resolver = new Resolver();
 const operations = {
   inspect:(payload:unknown,cloud:string) => inspect(z.object({key:lookup}).parse(payload).key,cloud),
-  prepare, decide
+  prepare,
+  decide:(payload:unknown,_cloud:string,actor:string) => decide(payload,actor)
 };
 for (const [name, run] of Object.entries(operations)) {
   resolver.define(name, async ({payload,context}) => {
     const who = identity.safeParse(context);
     if (!who.success) return {error:"Sign in to Jira to use Foundellect."};
     try {
-      return {data:await run(payload,who.data.cloudId)};
+      return {data:await run(payload,who.data.cloudId,who.data.accountId)};
     } catch (error) {
       if (error instanceof StaleReview) return {error:"This issue changed. Review it again before preparing a comment."};
       if (error instanceof AccessError) return {error:"Check the Jira key and your permissions for this action."};

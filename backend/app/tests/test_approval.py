@@ -69,7 +69,11 @@ def test_approval_is_single_use_and_isolated(signed, database):
     assert client.post(path, headers=headers, json=decision).json()["status"] == "executing"
     assert client.post(path, headers=headers, json=decision).status_code == 409
     decision["action"] = "succeeded"
-    assert client.post(path, headers=headers, json=decision).json()["status"] == "succeeded"
+    assert client.post(path, headers=headers, json=decision).status_code == 422
+    decision["comment_id"] = "10123"
+    result = client.post(path, headers=headers, json=decision).json()
+    assert result["status"] == "succeeded" and result["comment_id"] == "10123"
+    assert client.post(path, headers=headers, json=decision).status_code == 409
     with psycopg.connect(database) as db:
         assert db.execute("SELECT count(*) FROM approval").fetchone()[0] == 0
         db.execute("SELECT set_config('app.workspace_id',%s,true)", (str(uuid4()),))

@@ -1,9 +1,10 @@
 import api, { invokeRemote, route } from "@forge/api";
 import { z } from "zod";
+import { commentId, confirmedComment } from "../comment";
 import { followUp, issueId, issueKey, matchesReview } from "../domain";
 import { canComment, loadIssue } from "./jira";
 
-const receipt = z.object({id:z.uuid(), status:z.string()});
+const receipt = z.object({id:z.uuid(), status:z.string(),comment_id:commentId.nullish()});
 const proposal = z.object({
   issue:issueKey, issue_id:z.string().regex(/^\d+$/), updated:z.string().max(64),
   comment:z.literal(followUp)
@@ -32,12 +33,12 @@ export async function prepare(input: unknown) {
   return {...data,id:result.id};
 }
 
-export async function decide(input: unknown) {
+export async function decide(input: unknown,actor:string) {
   const {id, action, ...data} = proposal.extend({
     id:z.uuid(), action:z.enum(["approve","reject"])
   }).parse(input);
-  const change = (action:string, snapshot = data) =>
-    remote(`/${id}`,{action,proposal:snapshot},id);
+  const change = (action:string, snapshot = data, comment_id?:string) =>
+    remote(`/${id}`,{action,proposal:snapshot,comment_id},id);
   if (action === "reject") return change(action);
   const item = await loadIssue(data.issue);
   await canComment(item.key);
@@ -47,6 +48,7 @@ export async function decide(input: unknown) {
 
   // Never retry a POST when Jira may already have accepted the comment.
   let status = "uncertain";
+  let postedId:string|undefined;
   try {
     const res = await api.asUser().requestJira(route`/rest/api/3/issue/${item.id}/comment`, {
       method:"POST", headers:{"Content-Type":"application/json"},
@@ -54,13 +56,24 @@ export async function decide(input: unknown) {
         {type:"paragraph",content:[{type:"text",text:current.comment}]}
       ]}})
     });
-    if (res.status === 201) status = "succeeded";
-    else if ([400,401,403,404].includes(res.status)) status = "failed";
+    if (res.status === 201) {
+      postedId = commentId.parse((await res.json()).id);
+      const readback = await api.asUser().requestJira(
+        route`/rest/api/3/issue/${item.id}/comment/${postedId}`
+      );
+      if (readback.ok && confirmedComment(await readback.json(),postedId,actor,current.comment)) {
+        status = "succeeded";
+      }
+    } else if ([400,401,403,404,413].includes(res.status)) status = "failed";
   } catch {
     status = "uncertain";
   }
   try {
-    return await change(status,current);
+    const result = await change(status,current,postedId);
+    if (result.id !== id || result.status !== status || result.comment_id !== (postedId ?? null)) {
+      return {status:"uncertain"};
+    }
+    return result;
   } catch {
     return {status:"uncertain"};
   }
