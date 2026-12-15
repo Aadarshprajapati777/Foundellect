@@ -1,7 +1,10 @@
 body {margin:0}
 .ask {border:1px solid var(--line); border-radius:14px; margin:18px 0; padding:16px}
 .ask label {font-weight:650; margin:0}
-.ask textarea {box-sizing:border-box; width:100%; resize:vertical; margin:8px 0; padding:8px; color:inherit; font:inherit; background:transparent; border:1px solid var(--line); border-radius:6px}
+textarea {box-sizing:border-box; width:100%; resize:vertical; margin:8px 0; padding:8px; color:inherit; font:inherit; background:transparent; border:1px solid var(--line); border-radius:6px}
+.decisions {border-top:1px solid var(--line); margin-top:24px; padding:16px 0}
+.decisions summary {font-weight:650}
+.decisions article {border-left:3px solid var(--line); padding:8px 16px; margin:16px 0; white-space:pre-wrap}
 .ask small {margin:0}
 .ask [role=status]:not(:empty) {margin-top:12px}
 .home .brief {background:linear-gradient(115deg,var(--ds-background-accent-green-subtlest,#e0f4e8),var(--ds-background-neutral,#f1f6f4))}

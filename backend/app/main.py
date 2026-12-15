@@ -1,19 +1,20 @@
 import hashlib
 import json
-import os
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 import psycopg
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
-from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.auth.forge import Identity, authenticate
+from app.auth.forge import authenticate
+from app.memory.decisions import router as decisions
+from app.transaction import Transaction
 
 app = FastAPI(title="Foundellect", dependencies=[Depends(authenticate)])
+app.include_router(decisions)
 POLICY = 1
 
 
@@ -60,21 +61,6 @@ async def correlate(request: Request, call_next):
 @app.exception_handler(psycopg.Error)
 async def unavailable(request, error):
     return JSONResponse({"detail": "Approval storage unavailable"}, status_code=503)
-
-
-def transact(user: Annotated[Identity, Depends(authenticate)], request: Request):
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row, connect_timeout=4) as db:
-        args = (user.environment, user.installation, user.site)
-        db.execute("INSERT INTO workspace(environment,installation,site) VALUES (%s,%s,%s) "
-                   "ON CONFLICT DO NOTHING", args)
-        workspace = db.execute("SELECT id FROM workspace WHERE environment=%s AND installation=%s "
-                               "AND site=%s", args).fetchone()["id"]
-        db.execute("SELECT set_config('app.workspace_id',%s,true)", (str(workspace),))
-        yield db, workspace, user.actor, request.state.id
-
-
-# Commit the claim before returning control to the Jira writer.
-Transaction = Annotated[tuple, Depends(transact, scope="function")]
 
 
 def audit(tx, row, action, comment_id=None):

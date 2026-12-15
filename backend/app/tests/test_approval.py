@@ -109,3 +109,27 @@ def test_time_expiry_and_audit(signed, database):
         events = db.execute("SELECT action FROM audit_event WHERE approval_id=%s ORDER BY occurred_at",
                             (approval_id,)).fetchall()
         assert events == [("pending",), ("expired",)]
+
+
+def test_decision_versions_are_private_and_immutable(signed, database):
+    path = "/api/v1/memory/decisions"
+    request = signed()
+    body = {"issue_id": "102", "issue_key": "WEB-2", "source_updated": "2026-12-10T10:00:00.000+0000",
+            "statement": "Keep the scope", "rationale": "No release date agreed", "supersedes": None}
+    created = client.post(path, headers=request, json=body)
+    assert created.status_code == 200, created.text
+    first = created.json()
+    assert client.post(path, headers=request, json=body).json() == first
+    assert "workspace_id" not in first and "actor" not in first
+    assert client.post(path, headers=signed(), json=body).status_code == 409
+    revision = {**body, "statement": "Reduce scope", "rationale": "Date confirmed", "supersedes": first["id"]}
+    for other in (signed("other"), signed(cloud=str(uuid4()))):
+        assert client.get(path, headers=other, params={"issue_id": "102"}).json() == []
+        assert client.post(path, headers=other, json=revision).status_code == 409
+    second = client.post(path, headers=signed(), json=revision)
+    assert second.status_code == 200
+    assert client.post(path, headers=signed(), json=revision).status_code == 409
+    assert client.get(path, headers=signed(), params={"issue_id": "102"}).json() == [second.json(), first]
+    assert client.get(path, headers=signed(), params={"issue_id": "103"}).json() == []
+    assert client.post(path, headers=signed(), json={**body, "actor": "other"}).status_code == 422
+    assert client.post(path, headers=signed(), json={**body, "statement": "  "}).status_code == 422

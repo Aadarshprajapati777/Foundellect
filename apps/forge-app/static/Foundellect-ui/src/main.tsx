@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import type { Preview, Report, Work } from "../../../src/domain";
 import { Ask } from "./Ask";
 import { Home } from "./Home";
+import { Decisions } from "./Decisions";
 import { request } from "./bridge";
 import "./style.css";
 
@@ -159,6 +160,7 @@ function App() {
           </div>
         </section> : <Button isDisabled={busy} onClick={()=>run<Preview>("prepare",
           {key:work.key,id:work.id,updated:work.updated,requestId:crypto.randomUUID()},setPreview)}>Preview a follow-up</Button>}
+        <Decisions key={work.id} work={work}/>
       </>}
     </>}
   </main>;

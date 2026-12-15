@@ -23,7 +23,7 @@ Create a dedicated PostgreSQL database. Set `DATABASE_URL` to a PostgreSQL
 connection URI for the migration owner and run `python -m alembic -c
 backend/alembic.ini upgrade head`. Use an isolated database named
 `foundellect_test` for tests. Grant a separate runtime role only CONNECT,
-schema USAGE, SELECT/INSERT on workspace and audit_event, and SELECT/INSERT/UPDATE
+schema USAGE, SELECT/INSERT on workspace, audit_event and decision_version, and SELECT/INSERT/UPDATE
 on approval. The role must not own tables or have superuser or BYPASSRLS.
 
 Set `TEST_DATABASE_URL` to the migrated test database URI for that role.
@@ -83,6 +83,11 @@ Remove-Item Env:LOCAL_DB
    external MCP tools for the installation. Connect an OAuth 2.1 client to
    `https://mcp.atlassian.com/forge/<appId>` for that site, list tools and
    compare both reads to Jira as the same user. Neither tool can write.
+5. Open **Company Brain** in an issue review. Record a private decision and
+   rationale. Confirm it survives reload, then save a replacement and check
+   the previous version. A stale edit from another tab must be rejected.
+   A second user must not see the note, even if they can access the issue.
+   Remove issue access on the test site and verify a new read is denied.
 
 The Custom UI needs Forge bridge context, not a standalone development
 server. Disconnected states are intentional. Never retry an uncertain Jira

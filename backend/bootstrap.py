@@ -22,7 +22,7 @@ def main():
         elif any(role):
             raise RuntimeError("The API role must be subject to row-level security")
         db.execute("GRANT USAGE ON SCHEMA public TO foundellect_api")
-        db.execute("GRANT SELECT, INSERT ON workspace, audit_event TO foundellect_api")
+        db.execute("GRANT SELECT, INSERT ON workspace, audit_event, decision_version TO foundellect_api")
         db.execute("GRANT SELECT, INSERT, UPDATE ON approval TO foundellect_api")
     with psycopg.connect(url.replace("postgres@", "foundellect_api@"), password=password) as db:
         db.execute("SELECT id FROM approval LIMIT 1")

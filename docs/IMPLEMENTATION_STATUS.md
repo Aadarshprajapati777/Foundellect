@@ -20,8 +20,8 @@ Tests belong in backend/app/tests or apps/forge-app/tests, plus installed-site a
 |010|P|teamwork-graph/blockers|jiraWorkItemHierarchy, jiraWorkItemLinkedExternalPullRequests|Evidence|live traversal and restricted results|
 |011|P|index, skills/project-health-review|get-project-health, get-issue-context|Founder Copilot|skill invokes action|
 |012|P|manifest.yml, index|get-project-health, get-issue-context|MCP client|OAuth and tool listing|
-|013|U|memory|POST memory/ingest|Brain|temporal provenance|
-|014|U|memory|GET memory/decisions|Brain|supersession|
+|013|P|memory/decisions|POST memory/decisions|Company Brain in issue review|temporal provenance|
+|014|P|memory/decisions|GET memory/decisions|Company Brain in issue review|supersession|
 |015|U|integrations/atlassian/confluence|decisionHistory|Decisions|scope and gated creation|
 |016|U|integrations/atlassian/bitbucket|GET engineering/activity|Project|review and build|
 |017|U|integrations/github|GET engineering/activity|Project|authorized checks|
@@ -84,6 +84,13 @@ test tenant and remote hosting. No deployment or bonus claims.
   rate limits and malformed responses. Live query shapes and grants unverified.
 - FR-011 to 012: two read actions and one skill declared. No live invocation,
   automation support, third-party client proof or agent write path yet.
+- FR-013 to 014: one private decision thread per author and Jira issue.
+  Migration 003, append-only versions, rationale, source key/ID and version
+  time, read/write audit, tenant and author RLS, stale version rejection and
+  idempotent writes. Forge re-reads the issue in user context before remote
+  access. Live permission changes and UI need installed-site testing.
+  Shared decisions, extraction, facts, commitments, semantic search and
+  detection of conflicting claims across sources are not implemented.
 - FR-031 to 032: PostgreSQL approval transitions, workspace RLS and signed
   test tokens exercised. Live FIT principal, audit history UI, role policy,
   reconciliation of uncertain results and retention still pending.
@@ -91,7 +98,7 @@ test tenant and remote hosting. No deployment or bonus claims.
   The resolver requires HTTP 201, a separate user-context GET of that comment,
   matching ID, author and approved text, and a matching persisted receipt
   before reporting success. Ambiguous responses do not cause a second POST.
-  Local validation: 12 TypeScript tests, production UI build and 7 Python
+  Local validation: 14 TypeScript tests, production UI build and 8 Python
   tests against PostgreSQL 16. No live comment has been posted or verified.
 - Compose: verified fresh PostgreSQL initialization and migration, a separate
   non-owner API role, and HTTP 401 with a request ID on an unsigned POST to
