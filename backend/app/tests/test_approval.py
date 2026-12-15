@@ -1,0 +1,102 @@
+import os
+import time
+from types import SimpleNamespace
+from uuid import uuid4
+
+import jwt
+import psycopg
+import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi.testclient import TestClient
+
+from app.auth import forge
+from app.main import app
+
+route = "/api/v1/approvals"
+client = TestClient(app)
+proposal = {"issue": "WEB-1", "issue_id": "101", "updated": "2026-12-15T12:00:00Z",
+            "comment": "Can we confirm the launch date?"}
+
+
+@pytest.fixture
+def signed(monkeypatch):
+    private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    monkeypatch.setattr(forge.keys, "get_signing_key_from_jwt",
+                        lambda _: SimpleNamespace(key=private.public_key()))
+    monkeypatch.setenv("FORGE_APP_ID", "test-app")
+    monkeypatch.setenv("FORGE_ENVIRONMENT_ID", "development")
+    site = str(uuid4())
+    now = int(time.time())
+
+    def headers(actor="user", cloud=site, **overrides):
+        claims = {"iss": "forge/invocation-token", "aud": "test-app", "iat": now, "nbf": now,
+                  "exp": now + 60, "principal": actor, "context": {"cloudId": cloud},
+                  "app": {"id": "test-app", "environment": {"id": "development"},
+                          "installation": {"id": "test-install",
+                                           "contexts": [{"name": "jira", "cloudId": cloud}]}},
+                  **overrides}
+        token = jwt.encode(claims, private, algorithm="RS256")
+        return {"Authorization": f"Bearer {token}", "Idempotency-Key": str(uuid4())}
+    return headers
+
+
+def test_fail_closed(signed):
+    for headers in ({}, signed(exp=1), signed(aud="other"), signed(actor=""),
+                    signed(context={"cloudId": str(uuid4())}), signed(iss="other")):
+        assert client.post(route, headers=headers, json=proposal).status_code == 401
+
+
+@pytest.fixture
+def database(monkeypatch):
+    url = os.getenv("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("requires migrated TEST_DATABASE_URL")
+    assert url.endswith("/foundellect_test")
+    monkeypatch.setenv("DATABASE_URL", url)
+    return url
+
+
+def test_approval_is_single_use_and_isolated(signed, database):
+    headers = signed()
+    created = client.post(route, headers=headers, json=proposal)
+    assert created.status_code == 200, created.text
+    path = route + "/" + created.json()["id"]
+    assert client.post(route, headers=headers, json=proposal).json() == created.json()
+    assert client.post(route, headers=headers, json={**proposal, "comment": "changed"}).status_code == 409
+    decision = {"action": "approve", "proposal": proposal}
+    for other in (signed("other"), signed(cloud=str(uuid4()))):
+        assert client.post(path, headers=other, json=decision).status_code == 404
+    assert client.post(path, headers=headers, json=decision).json()["status"] == "executing"
+    assert client.post(path, headers=headers, json=decision).status_code == 409
+    decision["action"] = "succeeded"
+    assert client.post(path, headers=headers, json=decision).json()["status"] == "succeeded"
+    with psycopg.connect(database) as db:
+        assert db.execute("SELECT count(*) FROM approval").fetchone()[0] == 0
+        db.execute("SELECT set_config('app.workspace_id',%s,true)", (str(uuid4()),))
+        assert db.execute("SELECT count(*) FROM audit_event").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("change", [{"updated": "later"}, {"comment": "different"}, {"issue": "WEB-2"}])
+def test_payload_changes_expire_approval(signed, database, change):
+    headers = signed()
+    path = route + "/" + client.post(route, headers=headers, json=proposal).json()["id"]
+    response = client.post(path, headers=headers, json={"action": "approve", "proposal": {**proposal, **change}})
+    assert response.json()["status"] == "expired"
+
+
+def test_time_expiry_and_audit(signed, database):
+    site = str(uuid4())
+    headers = signed(cloud=site)
+    approval_id = client.post(route, headers=headers, json=proposal).json()["id"]
+    with psycopg.connect(database) as db:
+        workspace = db.execute("SELECT id FROM workspace WHERE site=%s", (site,)).fetchone()[0]
+        db.execute("SELECT set_config('app.workspace_id',%s,true)", (str(workspace),))
+        db.execute("UPDATE approval SET expires_at=now() WHERE id=%s", (approval_id,))
+    response = client.post(route + "/" + approval_id, headers=headers,
+                           json={"action": "approve", "proposal": proposal})
+    assert response.json()["status"] == "expired"
+    with psycopg.connect(database) as db:
+        db.execute("SELECT set_config('app.workspace_id',%s,true)", (str(workspace),))
+        events = db.execute("SELECT action FROM audit_event WHERE approval_id=%s ORDER BY occurred_at",
+                            (approval_id,)).fetchall()
+        assert events == [("pending",), ("expired",)]

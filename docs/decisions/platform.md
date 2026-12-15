@@ -25,9 +25,14 @@ and the linked module pages. Documentation is not installed-site evidence.
 4. **Graph.** Prefer [curated queries](https://developer.atlassian.com/platform/teamwork-graph/curated-queries/)
    via `asUser().requestTeamworkGraph` over persisted traversals. No raw Cypher.
    `jiraWorkItemHierarchy` v1: same-site issue ARI from verified cloud and
-   numeric Jira ID, `BLOCKED_BY`, `read:graph:issue:jira`, paged edges of
+   numeric Jira ID, `BLOCKED_BY`, `read:graph:issue:jira` and
+   `read:graph:issue-status:jira`, paged edges of
    JiraWorkItem id/title/status. Empty is inconclusive, 429 or partial errors
    preserve Jira evidence. Never label REST data as graph results.
+   `jiraWorkItemLinkedExternalPullRequests` v1 uses the same input plus
+   `read:graph:pull-request:external` for ExternalPullRequest id/title.
+   Show up to ten with a truncation indicator. A linked change is not proof
+   of review, merge or deployment. See `apps/forge-app/tests/graph.test.ts`.
 5. **Agent.** [Rovo skill](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-skill/)
    references a same-app GET action, not scripts or nested skills. Keep
    agent instructions separate from deterministic risk and policy. Bound

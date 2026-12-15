@@ -1,0 +1,53 @@
+import { z } from "zod";
+
+export const target = z.string().trim().toUpperCase().max(100)
+  .regex(/^[A-Z][A-Z0-9_]*(?:-[1-9]\d*)?$/);
+export const projectKey = target.refine(value => !value.includes("-"));
+export const issueKey = target.refine(value => value.includes("-"));
+export const issueId = z.string().regex(/^\d{1,30}$/);
+export const lookup = z.union([target,issueId]);
+export const issue = z.object({
+  id: issueId, key: issueKey,
+  fields: z.object({
+    summary: z.string(), updated: z.string(),
+    status: z.object({ name: z.string(), statusCategory: z.object({ key: z.string() }) }),
+    duedate: z.iso.date().nullish(),
+    priority: z.object({name: z.string()}).nullish(),
+    assignee: z.object({displayName: z.string()}).nullish()
+  })
+});
+
+export function assess(item: z.infer<typeof issue>, today: string) {
+  const { fields, key, id } = item;
+  const open = fields.status.statusCategory.key !== "done";
+  const signals: string[] = [];
+  if (open && fields.duedate && fields.duedate < today) signals.push("Past due");
+  if (open && /^blocked$/i.test(fields.status.name)) signals.push("Marked blocked");
+  return { key, id, title: fields.summary, updated: fields.updated, due: fields.duedate,
+    owner: fields.assignee?.displayName, priority: fields.priority?.name,
+    status: fields.status.name, signals };
+}
+
+export type Work = ReturnType<typeof assess>;
+export type Evidence<T> = {
+  items: T[];
+  warning?: string;
+};
+export type Blockers = Evidence<{ id: string; title: string; status?: string }>;
+export type PullRequests = Evidence<{ id: string; title: string }>;
+export type Report = {
+  target: string; checked: string; work: Work[]; more: boolean;
+  graph?: Blockers; changes?: PullRequests; recommendation?: string
+};
+
+export function recommend(work:Work, graph:Blockers) {
+  if (work.signals.length) {
+    return "Before relying on this delivery date, ask the owner to confirm what remains and when it can ship.";
+  }
+  if (graph.items.length) {
+    return "Check whether the linked work still needs to finish first. A blocking link can remain after work is done.";
+  }
+  return "No overdue date or Blocked status found. Confirm any dependencies that are not recorded in Jira.";
+}
+export type Preview = { id: string; issue: string; updated: string; issue_id: string; comment: string };
+export const followUp = "Can you confirm what is still needed to finish this work, who can help, and the next realistic delivery date?";

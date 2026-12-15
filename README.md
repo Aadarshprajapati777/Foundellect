@@ -5,3 +5,53 @@ An AI operating partner for startup founders, built on Atlassian Forge.
 Start with [the specification](SRS.md), [delivery matrix](docs/IMPLEMENTATION_STATUS.md)
 and [platform decisions](docs/decisions/platform.md). The first release gate is
 an installed Jira workflow with permission-filtered evidence and an approved change.
+
+## Local development
+
+Use Node 24.22.1, npm 11, Python 3.13 and PostgreSQL 16. Commands below
+assume a virtual environment activated at the repository root.
+
+```sh
+python -m pip install -e "./backend[test]"
+npm ci --prefix apps/forge-app
+npm ci --prefix apps/forge-app/static/Foundellect-ui
+npm run check --prefix apps/forge-app
+npm run build --prefix apps/forge-app
+```
+
+Create a dedicated PostgreSQL database. Set `DATABASE_URL` to a PostgreSQL
+connection URI for the migration owner and run `python -m alembic -c
+backend/alembic.ini upgrade head`. Use an isolated database named
+`foundellect_test` for tests. Grant a separate runtime role only CONNECT,
+schema USAGE, SELECT/INSERT on workspace and audit_event, and SELECT/INSERT/UPDATE
+on approval. The role must not own tables or have superuser or BYPASSRLS.
+
+Set `TEST_DATABASE_URL` to the migrated test database URI for that role.
+Run `python -m pytest backend/app/tests -q`. Without that variable, database
+tests skip. Test signing keys are generated in memory, never used at runtime.
+
+For the server set `DATABASE_URL` to the runtime role URI, `FORGE_APP_ID`
+to the registered app ARI and `FORGE_ENVIRONMENT_ID` to the full environment
+ARI. From `backend` run `python -m uvicorn app.main:app`. The API does not
+accept browser identity or unsigned local requests. Keep all secrets out of Git.
+
+## Installed-site checklist
+
+1. Resolve the [platform gates](docs/IMPLEMENTATION_STATUS.md). Use an authorized
+   developer account and a dedicated development site. Set `FORGE_APP_ID` and
+   `FOUNDELLECT_REMOTE` (the HTTPS origin of the remote) in the CLI environment.
+2. From `apps/forge-app` run `forge lint`. Require a clean result before an
+   approved development deployment and test installation. Check requested
+   Jira and Teamwork Graph grants with a site admin.
+3. Open the project page and the new Jira issue view. For older views use
+   the Foundellect global page and enter a key. Compare evidence to source
+   work, then test denied permissions, an expired preview and a changed issue.
+   Only approve a real comment on a designated test issue with permission.
+4. Exercise Founder Copilot with a known project key. Have the admin enable
+   external MCP tools for the installation. Connect an OAuth 2.1 client to
+   `https://mcp.atlassian.com/forge/<appId>` for that site, list tools and
+   compare both reads to Jira as the same user. Neither tool can write.
+
+The Custom UI needs Forge bridge context, not a standalone development
+server. Disconnected states are intentional. Never retry an uncertain Jira
+comment without first checking the issue and audit history.

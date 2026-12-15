@@ -1,0 +1,155 @@
+import Button from "@atlaskit/button/new";
+import { invoke, router, view } from "@forge/bridge";
+import { useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import type { Preview, Report, Work } from "../../../src/domain";
+import "./style.css";
+
+const time = (iso:string) => new Date(iso).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"});
+const outcomes:Record<string,string> = {
+  expired:"This review expired or the work changed. Refresh before preparing a new comment.",
+  rejected:"Discarded. No comment was posted.",
+  succeeded:"Comment posted in Jira.",
+  failed:"Jira declined the comment. Check your permissions.",
+  uncertain:"The result is unconfirmed. Check Jira before trying again."
+};
+
+function Source({work}:{work:Work}) {
+  return <button className="link" onClick={() => router.open(`/browse/${work.key}`)}>
+    {work.key} &nearr;
+  </button>;
+}
+
+function App() {
+  const [key,setKey] = useState("");
+  const [report,setReport] = useState<Report>();
+  const [preview,setPreview] = useState<Preview>();
+  const [busy,setBusy] = useState(true);
+  const [notice,setNotice] = useState("");
+  const [project,setProject] = useState("");
+  const [connected,setConnected] = useState(false);
+
+  async function run<T>(name:string, payload:Record<string,unknown>, apply:(data:T)=>void) {
+    setBusy(true);
+    setNotice("");
+    try {
+      const response = await invoke<{data:T}|{error:string}>(name,payload);
+      const result = "body" in response ? response.body : response;
+      if ("error" in result) setNotice(result.error);
+      else apply(result.data);
+    } catch {
+      setNotice(name === "decide" ? outcomes.uncertain : "Connection lost. Reopen Foundellect in Jira.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function review(value:string) {
+    setReport(undefined);
+    setKey(value);
+    return run<Report>("inspect",{key:value},data => {
+      setReport(data);
+      setKey(data.target);
+      if (!data.graph) setProject(data.target);
+    });
+  }
+
+  useEffect(() => {
+    async function start() {
+      try {
+        if (window.parent === window) throw new Error();
+        const {extension} = await view.getContext();
+        setConnected(true);
+        const initial = extension.issue?.key ?? extension.project?.key;
+        if (extension.project?.key) setProject(extension.project.key);
+        if (initial) return review(initial);
+        setBusy(false);
+      } catch {
+        setBusy(false);
+        setNotice("Open Foundellect inside Jira to review work with your account permissions.");
+      }
+    }
+    void start();
+  },[]);
+
+  function decide(action:"approve"|"reject") {
+    const request = {...preview,action};
+    setPreview(undefined);
+    void run<{status:string}>("decide",request,({status}) => setNotice(outcomes[status] ?? outcomes.uncertain));
+  }
+
+  const work = report?.work[0];
+  const locked = busy || !!preview;
+  return <main>
+    <header><img width="32" height="32" alt="" src="./mark.svg"/>Foundellect</header>
+    <h1>Delivery review</h1>
+    {connected && <form onSubmit={event => {event.preventDefault(); if (!locked) void review(key)}}>
+      <label htmlFor="key">Jira project or issue key</label>
+      <div className="controls">
+        <input id="key" required maxLength={100} disabled={locked} value={key}
+          placeholder="Enter a key" onChange={event => setKey(event.target.value.toUpperCase())}/>
+        <Button type="submit" appearance="primary" isDisabled={locked || !key.trim()}>Review</Button>
+      </div>
+    </form>}
+    <div role="status">{busy ? "Working…" : notice && <p className="notice">{notice}</p>}</div>
+    {report && <>
+      <div className="meta">Jira &middot; Checked {time(report.checked)}</div>
+      {!report.graph ? <>
+        <section>
+          <div className="eyebrow">{report.target} / Open work</div>
+          <h2>{report.work.filter(w=>w.signals.length).length} of {report.work.length} need attention</h2>
+          <p>Checks past due dates (UTC) and the Blocked status. Open an issue to see what it depends on.</p>
+          {report.more && <strong>Limited to the first page of visible work.</strong>}
+          {!work && <p>No open work visible. Check your project access.</p>}
+        </section>
+        {report.work.map(w => <button className="row" key={w.id} disabled={locked} onClick={()=>review(w.key)}>
+          <small>{w.key} &middot; {w.status}</small>
+          <strong>{w.title}</strong>
+          {w.signals.length > 0 && <span>{w.signals.join(" / ")}</span>}
+        </button>)}
+      </> : work && <>
+        {project && <button className="link" disabled={locked} onClick={()=>review(project)}>View {project} project</button>}
+        <section>
+          <Source work={work}/>
+          <h2>{work.title}</h2>
+          <p>{work.status} &middot; {work.owner ?? "No owner shown"} &middot; {work.due ? `Due ${work.due}` : "No due date shown"}</p>
+          {work.signals.length > 0 && <strong className="risk">{work.signals.join(" / ")}</strong>}
+          <details><summary>Jira evidence</summary>
+            <p>Updated {time(work.updated)}. Priority: {work.priority ?? "Unknown"}. Due dates checked in UTC.</p>
+          </details>
+        </section>
+        <h3>What could hold this up?</h3>
+        <div className="meta">Teamwork Graph &middot; Linked as blocking {work.key}</div>
+        {report.graph.warning && <p className="notice">{report.graph.warning}</p>}
+        {!report.graph.items.length && !report.graph.warning &&
+          <p>No visible blocking links. Some relationships may be hidden by permissions.</p>}
+        {report.graph.items.map(item => <p key={item.id}>
+          <button className="link" disabled={locked} onClick={()=>review(item.id)}>{item.title}</button>
+          {" "}&middot; {item.status ?? "Status unknown"} (Jira ID {item.id})
+        </p>)}
+        {report.changes && <details>
+          <summary>Related code changes ({report.changes.items.length} visible)</summary>
+          <p>Teamwork Graph links these changes to {work.key}. Release status is not verified.</p>
+          {report.changes.warning && <p className="notice">{report.changes.warning}</p>}
+          {report.changes.items.map(change => <p key={change.id}>
+            {change.title}<small>{change.id}</small>
+          </p>)}
+        </details>}
+        <h3>Suggested next step</h3>
+        <p>{report.recommendation}</p>
+        {preview ? <section>
+          <h3>Post a comment on {preview.issue}?</h3>
+          <blockquote>{preview.comment}</blockquote>
+          <p>Posted as you, visible to people with access to this issue. Requires Add comments. Review expires in 10 minutes.</p>
+          <div className="controls">
+            <Button appearance="primary" onClick={()=>decide("approve")}>Approve and post</Button>
+            <Button onClick={()=>decide("reject")}>Discard</Button>
+          </div>
+        </section> : <Button isDisabled={busy} onClick={()=>run<Preview>("prepare",
+          {key:work.key,requestId:crypto.randomUUID()},setPreview)}>Preview a follow-up</Button>}
+      </>}
+    </>}
+  </main>;
+}
+
+createRoot(document.getElementById("root")!).render(<App/>);

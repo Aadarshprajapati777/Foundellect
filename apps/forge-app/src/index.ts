@@ -1,0 +1,47 @@
+import Resolver from "@forge/resolver";
+import { z } from "zod";
+import { issueKey, lookup, projectKey } from "./domain";
+import { decide, prepare } from "./resolvers/approval";
+import { AccessError, inspect } from "./resolvers/jira";
+
+const identity = z.object({cloudId:z.uuid(),accountId:z.string().min(1)});
+const resolver = new Resolver();
+const operations = {
+  inspect:(payload:unknown,cloud:string) => inspect(z.object({key:lookup}).parse(payload).key,cloud),
+  prepare, decide
+};
+for (const [name, run] of Object.entries(operations)) {
+  resolver.define(name, async ({payload,context}) => {
+    const who = identity.safeParse(context);
+    if (!who.success) return {error:"Sign in to Jira to use Foundellect."};
+    try {
+      return {data:await run(payload,who.data.cloudId)};
+    } catch (error) {
+      if (error instanceof AccessError) return {error:"Check the Jira key and your permissions for this action."};
+      if (name === "decide") return {error:"Unable to confirm the result. Check Jira before trying again."};
+      return {error:name === "inspect" ? "Could not read Jira. Check the key and connection." :
+        "Could not prepare the comment. Check approval service access and Jira permissions."};
+    }
+  });
+}
+export const handler = resolver.getDefinitions();
+
+export function health(input:unknown,context:unknown) {
+  return readTool("get-project-health",z.object({projectKey}).parse(input).projectKey,context);
+}
+
+export function issueContext(input:unknown,context:unknown) {
+  return readTool("get-issue-context",z.object({issueKey}).parse(input).issueKey,context);
+}
+
+async function readTool(tool:string,key:string,context:unknown) {
+  const {cloudId, accountId} = identity.parse(context);
+  let outcome = "failed";
+  try {
+    const report = await inspect(key,cloudId);
+    outcome = "read";
+    return report;
+  } finally {
+    console.info(JSON.stringify({tool,cloudId,accountId,target:key,outcome}));
+  }
+}

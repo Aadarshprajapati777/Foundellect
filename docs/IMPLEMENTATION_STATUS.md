@@ -11,15 +11,15 @@ Tests belong in backend/app/tests or apps/forge-app/tests, plus installed-site a
 |001|U|workspace|POST workspaces|Setup|resume setup|
 |002|U|workspace|GET dashboard/overview|Home|partial connections|
 |003|U|agents/orchestrator|POST assistant/conversations/{id}/messages|Ask|intent and access|
-|004|U|engineering|issueContext|Evidence|source and freshness|
-|005|U|approvals|POST approvals|Preview|target and permission|
-|006|U|resolvers/jira|issueContext|Issue|denied read|
-|007|U|resolvers/jira|executeApproved|Preview|stale and replay|
-|008|U|resolvers/jira|issueContext|Issue|installed panel|
-|009|U|engineering|projectHealth|Project|overdue and dependency|
-|010|U|teamwork-graph|assignedWork|Evidence|live traversal and restricted results|
-|011|U|rovo|projectHealth|Founder Copilot|skill invokes action|
-|012|U|rovo|projectHealth|MCP client|OAuth and tool listing|
+|004|P|resolvers/jira|inspect|Evidence|source and freshness|
+|005|P|resolvers/approval|POST approvals|Preview|target and permission|
+|006|P|resolvers/jira|inspect|Issue|denied read|
+|007|P|resolvers/approval|decide|Preview|stale and replay|
+|008|P|resolvers/jira|inspect|Issue|installed panel|
+|009|P|domain|inspect|Project|overdue and dependency|
+|010|P|teamwork-graph/blockers|jiraWorkItemHierarchy, jiraWorkItemLinkedExternalPullRequests|Evidence|live traversal and restricted results|
+|011|P|index, skills/project-health-review|get-project-health, get-issue-context|Founder Copilot|skill invokes action|
+|012|P|manifest.yml, index|get-project-health, get-issue-context|MCP client|OAuth and tool listing|
 |013|U|memory|POST memory/ingest|Brain|temporal provenance|
 |014|U|memory|GET memory/decisions|Brain|supersession|
 |015|U|integrations/atlassian/confluence|decisionHistory|Decisions|scope and gated creation|
@@ -38,8 +38,8 @@ Tests belong in backend/app/tests or apps/forge-app/tests, plus installed-site a
 |028|U|crm|GET sales/inbox|Inbox|opt-out|
 |029|U|crm|GET sales/analytics|Grow|currency isolation|
 |030|U|projects|POST projects/{id}/plan|Roadmap|request to approved Jira issue|
-|031|U|approvals|GET approvals|History|actor and correlation|
-|032|U|auth|GET me|Settings|cross-tenant denial|
+|031|P|backend/app/main.py|POST approvals/{id}|Preview|actor and correlation|
+|032|P|auth/forge, alembic/versions/001_approvals|POST approvals|Preview|cross-tenant denial|
 |033|U|workflows|POST automations/{id}/pause|Agents|paused run|
 |034|U|analytics|GET usage|Settings|unknown cost|
 
@@ -60,3 +60,30 @@ Tests belong in backend/app/tests or apps/forge-app/tests, plus installed-site a
 
 Stage 0 installed-site acceptance: **blocked** pending Forge registration,
 test tenant and remote hosting. No deployment or bonus claims.
+
+## First increment - local verification only
+
+- FR-004 to 009: lookup by Jira key, first 50 visible open items, UTC due
+  and Blocked checks, linked work, timestamps, code change titles and a
+  fixed follow-up comment. Missing project picker, issue history, additional
+  write operations, build state, objectives and broader health scoring.
+- FR-010: adapter tests cover same-site relationships, empty results, partial
+  rate limits and malformed responses. Live query shapes and grants unverified.
+- FR-011 to 012: two read actions and one skill declared. No live invocation,
+  automation support, third-party client proof or agent write path yet.
+- FR-031 to 032: PostgreSQL approval transitions, workspace RLS and signed
+  test tokens exercised. Live FIT principal, audit history UI, role policy,
+  reconciliation of uncertain results and retention still pending.
+- Unstarted rows remain sequenced behind the installed launch-risk workflow
+  (SRS 23.3). No simulated data or substitute service in the application.
+
+### Platform gates
+
+Forge CLI 16.1.0 needs login for `forge lint`. Its bundled manifest validator
+13.10.0 and 13.11.0-next.6 reject `app.rovo` although the official manifest
+reference documents it. An offline diagnostic with only that block omitted,
+a non-routable URL and an ephemeral schema-test app ARI passed. This is NOT
+validation of the checked-in manifest. Keep the metadata, recheck the CLI
+and resolve the discrepancy before deploying. Do not bypass validation.
+
+Review remaining transitive npm audit findings in both packages before release.

@@ -1,0 +1,40 @@
+import os
+from typing import Annotated
+from uuid import UUID
+
+import jwt
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel, Field
+
+keys = jwt.PyJWKClient("https://forge.cdn.prod.atlassian-dev.net/.well-known/jwks.json", timeout=4)
+
+
+class Identity(BaseModel):
+    environment: str = Field(min_length=1)
+    installation: str = Field(min_length=1)
+    site: UUID
+    actor: str = Field(min_length=1)
+
+
+def authenticate(token: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer())]) -> Identity:
+    app_id = os.environ["FORGE_APP_ID"]
+    try:
+        key = keys.get_signing_key_from_jwt(token.credentials)
+        claims = jwt.decode(
+            token.credentials, key.key, algorithms=["RS256"], audience=app_id,
+            issuer="forge/invocation-token", options={"require": ["iat", "nbf", "exp"]},
+        )
+        app = claims["app"]
+        site = claims["context"]["cloudId"]
+        if app["id"] != app_id or app["environment"]["id"] != os.environ["FORGE_ENVIRONMENT_ID"]:
+            raise ValueError
+        if not any(c["name"] == "jira" and c.get("cloudId") == site
+                   for c in app["installation"]["contexts"]):
+            raise ValueError
+        return Identity(environment=app["environment"]["id"], installation=app["installation"]["id"],
+                        site=site, actor=claims["principal"])
+    except jwt.PyJWKClientConnectionError:
+        raise HTTPException(503, "Forge verification unavailable") from None
+    except (jwt.PyJWTError, KeyError, TypeError, ValueError):
+        raise HTTPException(401, "Invalid Forge user invocation") from None
