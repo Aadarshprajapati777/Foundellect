@@ -10,7 +10,7 @@ Tests belong in backend/app/tests or apps/forge-app/tests, plus installed-site a
 |---|---|---|---|---|---|
 |001|U|workspace|POST workspaces|Setup|resume setup|
 |002|U|workspace|GET dashboard/overview|Home|partial connections|
-|003|U|agents/orchestrator|POST assistant/conversations/{id}/messages|Ask|intent and access|
+|003|P|UI Ask, rovo/context|rovo.open|Ask in Rovo|intent and access|
 |004|P|resolvers/jira|inspect|Evidence|source and freshness|
 |005|P|resolvers/approval|POST approvals|Preview|target and permission|
 |006|P|resolvers/jira|inspect|Issue|denied read|
@@ -63,9 +63,16 @@ test tenant and remote hosting. No deployment or bonus claims.
 
 ## First increment - local verification only
 
+- FR-003: the [Rovo bridge](https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/rovo/)
+  opens the same-app Founder Copilot with the reviewed key and question.
+  The agent is read-only. No separate model API, generated fallback answers,
+  or browser-supplied Jira evidence. Verify live tool execution, citations
+  and chat behavior before accepting this path. Standalone conversation
+  history and broader intent routing are not implemented.
 - FR-004 to 009: lookup by Jira key, first 50 visible open items, UTC due
   and Blocked checks, linked work, timestamps, code change titles and a
-  fixed follow-up comment. Missing project picker, issue history, additional
+  fixed follow-up comment. Recheck the reviewed issue ID, key and version
+  before preparing the preview. Missing project picker, issue history, additional
   write operations, build state, objectives and broader health scoring.
 - FR-010: adapter tests cover same-site relationships, empty results, partial
   rate limits and malformed responses. Live query shapes and grants unverified.

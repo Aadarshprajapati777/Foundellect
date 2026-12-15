@@ -1,6 +1,6 @@
 import api, { invokeRemote, route } from "@forge/api";
 import { z } from "zod";
-import { followUp, issueKey } from "../domain";
+import { followUp, issueId, issueKey, matchesReview } from "../domain";
 import { canComment, loadIssue } from "./jira";
 
 const receipt = z.object({id:z.uuid(), status:z.string()});
@@ -19,12 +19,15 @@ async function remote(path: string, body: unknown, requestId: string) {
   return receipt.parse(await response.json());
 }
 
+export class StaleReview extends Error {}
+
 export async function prepare(input: unknown) {
-  const {key, requestId} = z.object({key:issueKey, requestId:z.uuid()}).parse(input);
-  const item = await loadIssue(key);
+  const review = z.object({key:issueKey,id:issueId,updated:z.string().min(1),requestId:z.uuid()}).parse(input);
+  const item = await loadIssue(review.key);
+  if (!matchesReview(review,item)) throw new StaleReview();
   await canComment(item.key);
   const data = {issue:item.key, issue_id:item.id, updated:item.fields.updated, comment:followUp};
-  const result = await remote("",data,requestId);
+  const result = await remote("",data,review.requestId);
   if (result.status !== "pending") throw new Error("Already used");
   return {...data,id:result.id};
 }

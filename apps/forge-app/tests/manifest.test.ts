@@ -2,8 +2,20 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { parse } from "yaml";
+import { questionFor } from "../static/Foundellect-ui/src/copilot";
 
 const {app,modules} = parse(readFileSync("manifest.yml","utf8"));
+
+test("the question opens this app's agent for the reviewed target",()=>{
+  const {agentKey,agentName,prompt} = questionFor("WEB-1","Why is launch at risk?");
+  const agent = modules["rovo:agent"].find((a:{key:string})=>a.key===agentKey);
+  assert.equal(agent.name,agentName);
+  assert.ok(agent.skills.includes("project-health-review"));
+  assert.match(prompt,/issue WEB-1/);
+  assert.match(questionFor("WEB","What is delayed?").prompt,/project WEB\./);
+  assert.throws(()=>questionFor("WEB"," "));
+  assert.throws(()=>questionFor("WEB","x".repeat(501)));
+});
 
 test("Rovo discovery metadata fits Atlassian's documented limits",()=>{
   const {tag,description,keywords} = app.rovo;

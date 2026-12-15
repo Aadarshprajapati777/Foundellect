@@ -1,4 +1,9 @@
 body {margin:0}
+.ask {border:1px solid var(--line); border-radius:14px; margin:18px 0; padding:16px}
+.ask label {font-weight:650; margin:0}
+.ask textarea {box-sizing:border-box; width:100%; resize:vertical; margin:8px 0; padding:8px; color:inherit; font:inherit; background:transparent; border:1px solid var(--line); border-radius:6px}
+.ask small {margin:0}
+.ask [role=status]:not(:empty) {margin-top:12px}
 :root {
   font: var(--ds-font-body, 15px/1.55 "Segoe UI", sans-serif);
   color: var(--ds-text,#192f35);

@@ -1,8 +1,10 @@
+import { getAppContext } from "@forge/api";
 import Resolver from "@forge/resolver";
 import { z } from "zod";
 import { issueKey, lookup, projectKey } from "./domain";
-import { decide, prepare } from "./resolvers/approval";
+import { decide, prepare, StaleReview } from "./resolvers/approval";
 import { AccessError, inspect } from "./resolvers/jira";
+import { actionIdentity } from "./rovo/context";
 
 const identity = z.object({cloudId:z.uuid(),accountId:z.string().min(1)});
 const resolver = new Resolver();
@@ -17,6 +19,7 @@ for (const [name, run] of Object.entries(operations)) {
     try {
       return {data:await run(payload,who.data.cloudId)};
     } catch (error) {
+      if (error instanceof StaleReview) return {error:"This issue changed. Review it again before preparing a comment."};
       if (error instanceof AccessError) return {error:"Check the Jira key and your permissions for this action."};
       if (name === "decide") return {error:"Unable to confirm the result. Check Jira before trying again."};
       return {error:name === "inspect" ? "Could not read Jira. Check the key and connection." :
@@ -35,13 +38,14 @@ export function issueContext(input:unknown,context:unknown) {
 }
 
 async function readTool(tool:string,key:string,context:unknown) {
-  const {cloudId, accountId} = identity.parse(context);
+  const {installation,invocationId} = getAppContext();
+  const {cloudId,accountId} = actionIdentity(context,installation?.contexts ?? []);
   let outcome = "failed";
   try {
     const report = await inspect(key,cloudId);
     outcome = "read";
     return report;
   } finally {
-    console.info(JSON.stringify({tool,cloudId,accountId,target:key,outcome}));
+    console.info(JSON.stringify({tool,cloudId,accountId,target:key,outcome,invocationId}));
   }
 }

@@ -3,6 +3,7 @@ import { invoke, router, view } from "@forge/bridge";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { Preview, Report, Work } from "../../../src/domain";
+import { Ask } from "./Ask";
 import "./style.css";
 
 const time = (iso:string) => new Date(iso).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"});
@@ -93,6 +94,7 @@ function App() {
     </form>}
     <div role="status">{busy ? "Working…" : notice && <p className="notice">{notice}</p>}</div>
     {report && <>
+      <Ask target={report.target} disabled={locked}/>
       <div className="meta">Jira &middot; Checked {time(report.checked)}</div>
       {!report.graph ? <>
         <section>
@@ -146,7 +148,7 @@ function App() {
             <Button onClick={()=>decide("reject")}>Discard</Button>
           </div>
         </section> : <Button isDisabled={busy} onClick={()=>run<Preview>("prepare",
-          {key:work.key,requestId:crypto.randomUUID()},setPreview)}>Preview a follow-up</Button>}
+          {key:work.key,id:work.id,updated:work.updated,requestId:crypto.randomUUID()},setPreview)}>Preview a follow-up</Button>}
       </>}
     </>}
   </main>;

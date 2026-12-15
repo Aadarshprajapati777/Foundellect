@@ -29,6 +29,9 @@ export function assess(item: z.infer<typeof issue>, today: string) {
 }
 
 export type Work = ReturnType<typeof assess>;
+export function matchesReview(review:Pick<Work,"key"|"id"|"updated">, item:z.infer<typeof issue>) {
+  return item.key === review.key && item.id === review.id && item.fields.updated === review.updated;
+}
 export type Evidence<T> = {
   items: T[];
   warning?: string;
