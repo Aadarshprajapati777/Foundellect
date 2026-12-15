@@ -1,0 +1,13 @@
+.tools/
+.venv/
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+__pycache__/
+.pytest_cache/
+*.egg-info/
+*.log
+*.tsbuildinfo
+.forge/
