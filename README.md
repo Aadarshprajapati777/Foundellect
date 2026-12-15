@@ -35,6 +35,38 @@ to the registered app ARI and `FORGE_ENVIRONMENT_ID` to the full environment
 ARI. From `backend` run `python -m uvicorn app.main:app`. The API does not
 accept browser identity or unsigned local requests. Keep all secrets out of Git.
 
+### Local remote with Docker Compose
+
+Instead of managing PostgreSQL manually, create an ignored `.env` at the
+repository root using `.env.example` as the field list. Choose **different**
+random passwords for the migration owner and runtime role; keep the same
+values when restarting a database volume. Set both Forge ARIs after registration.
+Do not put a Forge API token in this file.
+
+```powershell
+docker compose up --build -d api
+docker compose ps -a
+curl.exe -i -X POST http://127.0.0.1:8010/api/v1/approvals
+```
+
+Expect a successful one-shot migration, a running API and `401` for the
+unsigned request. This checks local reachability and denial, not FIT acceptance.
+Only the API is published, on loopback. Point a separately approved HTTPS
+development tunnel at **8010**, not PostgreSQL. Disable request capture on
+the tunnel to avoid recording Forge tokens. Export `FOUNDELLECT_REMOTE` and
+`FORGE_APP_ID` in the Forge CLI shell; Compose's `.env` is not a substitute
+for that shell configuration. Restart `api` when changing ARIs. Stop with
+`docker compose stop`.
+
+For an independent database test run use a separate project and volume:
+
+```powershell
+$env:LOCAL_DB = "foundellect_test"
+docker compose -p foundellect-tests run --build --rm tests
+docker compose -p foundellect-tests stop
+Remove-Item Env:LOCAL_DB
+```
+
 ## Installed-site checklist
 
 1. Resolve the [platform gates](docs/IMPLEMENTATION_STATUS.md). Use an authorized

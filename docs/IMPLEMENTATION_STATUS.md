@@ -85,8 +85,11 @@ test tenant and remote hosting. No deployment or bonus claims.
   The resolver requires HTTP 201, a separate user-context GET of that comment,
   matching ID, author and approved text, and a matching persisted receipt
   before reporting success. Ambiguous responses do not cause a second POST.
-  Local validation: 12 TypeScript tests, production UI build and 6 Python
+  Local validation: 12 TypeScript tests, production UI build and 7 Python
   tests against PostgreSQL 16. No live comment has been posted or verified.
+- Compose: verified fresh PostgreSQL initialization and migration, a separate
+  non-owner API role, and HTTP 401 with a request ID on an unsigned POST to
+  the loopback API. No public tunnel or Atlassian site is connected.
 - Unstarted rows remain sequenced behind the installed launch-risk workflow
   (SRS 23.3). No simulated data or substitute service in the application.
 

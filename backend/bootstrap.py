@@ -1,0 +1,32 @@
+"""Provision the isolated Compose database. Never run this in the API process."""
+import os
+
+import psycopg
+from alembic import command
+from alembic.config import Config
+from psycopg import sql
+
+
+def main():
+    url = os.environ["DATABASE_URL"]
+    if url not in ("postgresql://postgres@db/foundellect", "postgresql://postgres@db/foundellect_test"):
+        raise RuntimeError("Expected a local Foundellect Compose database")
+    command.upgrade(Config("alembic.ini"), "head")
+    password = os.environ["RUNTIME_PASSWORD"]
+    if len(password) < 24 or password == os.environ["PGPASSWORD"]:
+        raise RuntimeError("Choose distinct development secrets of at least 24 characters")
+    with psycopg.connect(url) as db:
+        role = db.execute("SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname='foundellect_api'").fetchone()
+        if not role:
+            db.execute(sql.SQL("CREATE ROLE foundellect_api LOGIN PASSWORD {}").format(sql.Literal(password)))
+        elif any(role):
+            raise RuntimeError("The API role must be subject to row-level security")
+        db.execute("GRANT USAGE ON SCHEMA public TO foundellect_api")
+        db.execute("GRANT SELECT, INSERT ON workspace, audit_event TO foundellect_api")
+        db.execute("GRANT SELECT, INSERT, UPDATE ON approval TO foundellect_api")
+    with psycopg.connect(url.replace("postgres@", "foundellect_api@"), password=password) as db:
+        db.execute("SELECT id FROM approval LIMIT 1")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,7 @@
+*
+!app/
+!alembic/
+!alembic.ini
+!pyproject.toml
+!bootstrap.py
+**/__pycache__/

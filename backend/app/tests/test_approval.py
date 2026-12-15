@@ -46,6 +46,11 @@ def test_fail_closed(signed):
         assert client.post(route, headers=headers, json=proposal).status_code == 401
 
 
+def test_unconfigured_installation_fails_closed(signed, monkeypatch):
+    monkeypatch.setenv("FORGE_ENVIRONMENT_ID", "")
+    assert client.post(route, headers=signed(), json=proposal).status_code == 503
+
+
 @pytest.fixture
 def database(monkeypatch):
     url = os.getenv("TEST_DATABASE_URL")

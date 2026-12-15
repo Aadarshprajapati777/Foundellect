@@ -18,7 +18,10 @@ class Identity(BaseModel):
 
 
 def authenticate(token: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer())]) -> Identity:
-    app_id = os.environ["FORGE_APP_ID"]
+    app_id = os.getenv("FORGE_APP_ID")
+    environment = os.getenv("FORGE_ENVIRONMENT_ID")
+    if not app_id or not environment:
+        raise HTTPException(503, "Forge installation not configured")
     try:
         key = keys.get_signing_key_from_jwt(token.credentials)
         claims = jwt.decode(
@@ -27,7 +30,7 @@ def authenticate(token: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBear
         )
         app = claims["app"]
         site = claims["context"]["cloudId"]
-        if app["id"] != app_id or app["environment"]["id"] != os.environ["FORGE_ENVIRONMENT_ID"]:
+        if app["id"] != app_id or app["environment"]["id"] != environment:
             raise ValueError
         if not any(c["name"] == "jira" and c.get("cloudId") == site
                    for c in app["installation"]["contexts"]):

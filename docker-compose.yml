@@ -1,0 +1,50 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${LOCAL_DB:-foundellect}
+      POSTGRES_PASSWORD: ${OWNER_PASSWORD:?Set OWNER_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  migrate:
+    build: &runtime
+      context: ./backend
+      target: runtime
+    command: ["python", "bootstrap.py"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://postgres@db/${LOCAL_DB:-foundellect}
+      PGPASSWORD: ${OWNER_PASSWORD:?Set OWNER_PASSWORD in .env}
+      RUNTIME_PASSWORD: ${RUNTIME_PASSWORD:?Set RUNTIME_PASSWORD in .env}
+  api:
+    build: *runtime
+    depends_on: &migrated
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgresql://foundellect_api@db/foundellect
+      PGPASSWORD: ${RUNTIME_PASSWORD:?Set RUNTIME_PASSWORD in .env}
+      FORGE_APP_ID: ${FORGE_APP_ID:-}
+      FORGE_ENVIRONMENT_ID: ${FORGE_ENVIRONMENT_ID:-}
+    ports:
+      - "127.0.0.1:8010:8000"
+    read_only: true
+    cap_drop: [ALL]
+  tests:
+    profiles: [test]
+    build:
+      context: ./backend
+      target: tests
+    depends_on: *migrated
+    environment:
+      TEST_DATABASE_URL: postgresql://foundellect_api@db/foundellect_test
+      PGPASSWORD: ${RUNTIME_PASSWORD:?Set RUNTIME_PASSWORD in .env}
+volumes:
+  pgdata:
