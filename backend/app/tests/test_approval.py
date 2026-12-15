@@ -1,5 +1,7 @@
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -51,6 +53,15 @@ def test_unconfigured_installation_fails_closed(signed, monkeypatch):
     assert client.post(route, headers=signed(), json=proposal).status_code == 503
 
 
+def test_unavailable_storage_cannot_issue_a_receipt(signed, monkeypatch):
+    # A real refused loopback connection; do not stop the running development API.
+    monkeypatch.setenv("DATABASE_URL", "postgresql://127.0.0.1:1/foundellect_test")
+    response = client.post(route, headers=signed(), json=proposal)
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Approval storage unavailable"}
+    assert response.headers["x-request-id"]
+
+
 @pytest.fixture
 def database(monkeypatch):
     url = os.getenv("TEST_DATABASE_URL")
@@ -83,6 +94,37 @@ def test_approval_is_single_use_and_isolated(signed, database):
         assert db.execute("SELECT count(*) FROM approval").fetchone()[0] == 0
         db.execute("SELECT set_config('app.workspace_id',%s,true)", (str(uuid4()),))
         assert db.execute("SELECT count(*) FROM audit_event").fetchone()[0] == 0
+
+
+def test_concurrent_claims_have_only_one_winner(signed, database):
+    headers = signed()
+    approval_id = client.post(route, headers=headers, json=proposal).json()["id"]
+    path = f"{route}/{approval_id}"
+    ready = Barrier(2, timeout=10)
+
+    def claim():
+        ready.wait()
+        return client.post(path, headers=headers, json={"action": "approve", "proposal": proposal})
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = [task.result() for task in [pool.submit(claim), pool.submit(claim)]]
+    assert sorted(r.status_code for r in results) == [200, 409]
+    assert [r.json()["status"] for r in results if r.status_code == 200] == ["executing"]
+    # A lost write response is not permission to try again.
+    uncertain = client.post(path, headers=headers, json={"action": "uncertain", "proposal": proposal})
+    assert uncertain.json()["status"] == "uncertain"
+    assert client.post(path, headers=headers, json={"action": "approve", "proposal": proposal}).status_code == 409
+
+
+def test_rejected_preview_cannot_be_approved_or_marked_posted(signed, database):
+    headers = signed()
+    approval_id = client.post(route, headers=headers, json=proposal).json()["id"]
+    path = f"{route}/{approval_id}"
+    rejected = client.post(path, headers=headers, json={"action": "reject", "proposal": proposal})
+    assert rejected.json()["status"] == "rejected"
+    assert client.post(path, headers=headers, json={"action": "approve", "proposal": proposal}).status_code == 409
+    receipt = {"action": "succeeded", "proposal": proposal, "comment_id": "120"}
+    assert client.post(path, headers=headers, json=receipt).status_code == 409
 
 
 @pytest.mark.parametrize("change", [{"updated": "later"}, {"comment": "different"}, {"issue": "WEB-2"}])

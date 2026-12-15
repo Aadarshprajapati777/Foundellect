@@ -83,6 +83,22 @@ site as a production site, so only designated test data may be used.
 
 ### Live checks and limitations
 
+Follow-up, 2026-12-15 20:35 UTC: local PowerShell ran the workspace
+`forge.cmd` 16.1.0 with Node 24.22.1. `whoami` exited 1 (`Not logged in`).
+This is a CLI login failure, not proof of a runtime FIT problem. The running
+development API and database were healthy; repeated unsigned public checks
+returned 401 for approvals POST and decision history GET. Anonymous
+`GET /rest/api/3/project/FTEST` returned 404, which is inconclusive without
+Jira permission. No project, issue or comment was created.
+
+The development database had zero workspace mappings in a read-only
+count. No authenticated remote transaction is evidenced; Jira-only reads
+would not create mappings. The API logs showed no errors. MCP protected
+resource metadata identified the correct app and one authorization server;
+unsigned `initialize` returned HTTP 401 `invalid_token`. No authenticated
+MCP client is connected. [External tools require admin enablement and
+user OAuth consent](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/).
+
 |Check|Observed|Remaining evidence|
 |---|---|---|
 |Global page|Deployed `founder-home`; link returned HTTP 200 Jira shell, no Foundellect content in anonymous HTML|Signed-in Apps menu, consent, rendered dashboard and resolver results|
@@ -98,9 +114,22 @@ site as a production site, so only designated test data may be used.
 |Comment, expiry and replay|Local tests only; no live Jira mutation, project or issue creation|Dedicated test issue and explicit approval. Verify expiry without a write, one approved POST and GET readback, single-use rejection and audit receipt.|
 |Runtime logs|API container logs showed startup and no error lines. Forge log retrieval was inconclusive; later CLI calls reported `Not logged in`.|Reauthenticate, exercise the UI, then run `scripts/forge-verify.ps1`. No claim of error-free invocations.|
 
-`scripts/forge-verify.ps1` is read-only. Its authentication failure path
-was exercised; the successful path requires renewed CLI access. Never
-commit raw logs containing identities, tokens, or customer data.
+The Windows CLI's user-local login file was absent (existence check only),
+and no environment login pair was configured. The reason for disappearance
+is unknown. `.\scripts\forge-verify.ps1 -Login` uses the official interactive
+prompt when needed, then checks installation and version and summarizes logs
+sequentially. It never deploys. Login must be completed by the user.
+CLI identity does not grant a Jira browser session or external MCP consent.
+
+**Isolated failure tests, not live Jira evidence:** 16 TypeScript tests
+and 11 Python tests passed. PostgreSQL serialized two simultaneous claims
+for one approval (one execution claim, one HTTP 409). Rejected and uncertain
+approvals could not be reused. An expired approval was audited without a
+claim. A real refused database connection returned HTTP 503, no receipt,
+and a request ID. The public backend was not stopped. Tests use local
+signing keys, not a genuine Forge invocation. Still pending: live remote
+outage handling in Forge, Jira permission denial, and authenticated comment
+creation/readback, expiry and replay checks.
 
 ## First increment - local verification only
 
