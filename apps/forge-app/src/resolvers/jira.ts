@@ -2,6 +2,7 @@ import api, { route, type APIResponse } from "@forge/api";
 import { z } from "zod";
 import { assess, issue, issueId, issueKey, projectKey, recommend, type Report } from "../domain";
 import { blockers, pullRequests } from "../teamwork-graph/blockers";
+import { projectPage, summarize } from "../overview";
 
 const fields = ["summary", "status", "assignee", "priority", "duedate", "updated"];
 export class AccessError extends Error {}
@@ -39,14 +40,31 @@ export async function inspect(key: string, cloud: string): Promise<Report> {
     return {target:item.key, checked, work:[work], more:false,
       graph, changes, recommendation:recommend(work,graph)};
   }
+  return {target:key,checked,...await openWork([key],today)};
+}
+
+async function openWork(keys:string[],today:string) {
+  const projects = keys.map(key=>`"${projectKey.parse(key)}"`).join(",");
   const response = await api.asUser().requestJira(route`/rest/api/3/search/jql`, {
     method:"POST", headers:{"Content-Type":"application/json"},
     body:JSON.stringify({fields, maxResults:50,
-      jql:`project = "${projectKey.parse(key)}" AND statusCategory != Done ORDER BY duedate ASC`})
+      jql:`project IN (${projects}) AND statusCategory != Done ORDER BY duedate ASC, key ASC`})
   });
   const result = z.object({issues:z.array(issue), isLast:z.boolean().optional(),
     nextPageToken:z.string().optional()}).parse(await read(response));
   const work = result.issues.map(item => assess(item,today))
     .sort((a,b) => b.signals.length - a.signals.length);
-  return {target:key, checked, work, more:Boolean(result.nextPageToken || result.isLast === false)};
+  return {work, more:Boolean(result.nextPageToken || result.isLast === false)};
+}
+
+export async function overview(input:unknown) {
+  const {startAt} = z.object({startAt:z.number().int().min(0).max(100000)}).parse(input);
+  const response = await api.asUser().requestJira(
+    route`/rest/api/3/project/search?startAt=${startAt}&maxResults=10&orderBy=name`
+  );
+  const page = projectPage.parse(await read(response));
+  if (!page.values.length) return summarize(page,null);
+  const work = await openWork(page.values.map(p=>p.key),new Date().toISOString().slice(0,10))
+    .catch(()=>null);
+  return summarize(page,work);
 }

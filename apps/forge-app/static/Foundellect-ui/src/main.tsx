@@ -1,9 +1,11 @@
 import Button from "@atlaskit/button/new";
-import { invoke, router, view } from "@forge/bridge";
+import { router, view } from "@forge/bridge";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { Preview, Report, Work } from "../../../src/domain";
 import { Ask } from "./Ask";
+import { Home } from "./Home";
+import { request } from "./bridge";
 import "./style.css";
 
 const time = (iso:string) => new Date(iso).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"});
@@ -29,13 +31,13 @@ function App() {
   const [notice,setNotice] = useState("");
   const [project,setProject] = useState("");
   const [connected,setConnected] = useState(false);
+  const [globalPage,setGlobalPage] = useState(false);
 
   async function run<T>(name:string, payload:Record<string,unknown>, apply:(data:T)=>void) {
     setBusy(true);
     setNotice("");
     try {
-      const response = await invoke<{data:T}|{error:string}>(name,payload);
-      const result = "body" in response ? response.body : response;
+      const result = await request<T>(name,payload);
       if ("error" in result) setNotice(result.error);
       else apply(result.data);
     } catch {
@@ -51,7 +53,7 @@ function App() {
     return run<Report>("inspect",{key:value},data => {
       setReport(data);
       setKey(data.target);
-      if (!data.graph) setProject(data.target);
+      setProject(data.target.split("-")[0]);
     });
   }
 
@@ -64,6 +66,7 @@ function App() {
         const initial = extension.issue?.key ?? extension.project?.key;
         if (extension.project?.key) setProject(extension.project.key);
         if (initial) return review(initial);
+        setGlobalPage(true);
         setBusy(false);
       } catch {
         setBusy(false);
@@ -86,7 +89,10 @@ function App() {
   const locked = busy || !!preview;
   return <main>
     <header><img width="32" height="32" alt="" src="./mark.svg"/>Foundellect</header>
-    <h1>Delivery review</h1>
+    {globalPage && report && <button className="link" disabled={locked} onClick={()=>{
+      setKey(""); setReport(undefined); setNotice(""); setProject("");
+    }}>&larr; Founder home</button>}
+    <h1>{globalPage && !report ? "Your day in focus" : "Delivery review"}</h1>
     {connected && <form onSubmit={event => {event.preventDefault(); if (!locked) void review(key)}}>
       <label htmlFor="key">Jira project or issue key</label>
       <div className="controls">
@@ -96,6 +102,7 @@ function App() {
       </div>
     </form>}
     <div role="status">{busy ? "Working…" : notice && <p className="notice">{notice}</p>}</div>
+    {globalPage && !report && !busy && <Home review={review}/>}
     {report && <>
       <Ask target={report.target} disabled={locked}/>
       <div className="meta">Jira &middot; Checked {time(report.checked)}</div>

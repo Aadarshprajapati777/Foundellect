@@ -9,7 +9,7 @@ Tests belong in backend/app/tests or apps/forge-app/tests, plus installed-site a
 |FR|State|Service or module|Route or Forge operation|Screen|Test gate|
 |---|---|---|---|---|---|
 |001|U|workspace|POST workspaces|Setup|resume setup|
-|002|U|workspace|GET dashboard/overview|Home|partial connections|
+|002|P|overview, resolvers/jira|overview|Home|partial connections|
 |003|P|UI Ask, rovo/context|rovo.open|Ask in Rovo|intent and access|
 |004|P|resolvers/jira|inspect|Evidence|source and freshness|
 |005|P|resolvers/approval|POST approvals|Preview|target and permission|
@@ -63,6 +63,12 @@ test tenant and remote hosting. No deployment or bonus claims.
 
 ## First increment - local verification only
 
+- FR-002: Jira global page lists accessible projects and checks up to 50
+  open issues across each page of ten. Overlapping signals count once per
+  issue in the attention list. Missing delivery data is not zero. Live site
+  verification, workspace switching, company goals, sales, meetings, decisions
+  and pending approvals remain outstanding.
+
 - FR-003: the [Rovo bridge](https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/rovo/)
   opens the same-app Founder Copilot with the reviewed key and question.
   The agent is read-only. No separate model API, generated fallback answers,
@@ -72,7 +78,7 @@ test tenant and remote hosting. No deployment or bonus claims.
 - FR-004 to 009: lookup by Jira key, first 50 visible open items, UTC due
   and Blocked checks, linked work, timestamps, code change titles and a
   fixed follow-up comment. Recheck the reviewed issue ID, key and version
-  before preparing the preview. Missing project picker, issue history, additional
+  before preparing the preview. Missing issue history, additional
   write operations, build state, objectives and broader health scoring.
 - FR-010: adapter tests cover same-site relationships, empty results, partial
   rate limits and malformed responses. Live query shapes and grants unverified.

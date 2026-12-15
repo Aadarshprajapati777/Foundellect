@@ -3,12 +3,13 @@ import Resolver from "@forge/resolver";
 import { z } from "zod";
 import { issueKey, lookup, projectKey } from "./domain";
 import { decide, prepare, StaleReview } from "./resolvers/approval";
-import { AccessError, inspect } from "./resolvers/jira";
+import { AccessError, inspect, overview } from "./resolvers/jira";
 import { actionIdentity } from "./rovo/context";
 
 const identity = z.object({cloudId:z.uuid(),accountId:z.string().min(1)});
 const resolver = new Resolver();
 const operations = {
+  overview,
   inspect:(payload:unknown,cloud:string) => inspect(z.object({key:lookup}).parse(payload).key,cloud),
   prepare,
   decide:(payload:unknown,_cloud:string,actor:string) => decide(payload,actor)
@@ -23,7 +24,7 @@ for (const [name, run] of Object.entries(operations)) {
       if (error instanceof StaleReview) return {error:"This issue changed. Review it again before preparing a comment."};
       if (error instanceof AccessError) return {error:"Check the Jira key and your permissions for this action."};
       if (name === "decide") return {error:"Unable to confirm the result. Check Jira before trying again."};
-      return {error:name === "inspect" ? "Could not read Jira. Check the key and connection." :
+      return {error:name === "inspect" || name === "overview" ? "Could not read Jira. Check the key and connection." :
         "Could not prepare the comment. Check approval service access and Jira permissions."};
     }
   });

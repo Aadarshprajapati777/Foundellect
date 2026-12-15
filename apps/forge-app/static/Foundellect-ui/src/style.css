@@ -4,6 +4,12 @@ body {margin:0}
 .ask textarea {box-sizing:border-box; width:100%; resize:vertical; margin:8px 0; padding:8px; color:inherit; font:inherit; background:transparent; border:1px solid var(--line); border-radius:6px}
 .ask small {margin:0}
 .ask [role=status]:not(:empty) {margin-top:12px}
+.home .brief {background:linear-gradient(115deg,var(--ds-background-accent-green-subtlest,#e0f4e8),var(--ds-background-neutral,#f1f6f4))}
+.brief dl,.columns {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:20px}
+.brief dl {grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); border-top:1px solid var(--line); padding-top:14px; margin-bottom:0}
+.brief dt {font-size:13px; color:var(--muted)}
+.brief dd {font-size:28px; font-weight:650; margin:0; font-variant-numeric:tabular-nums}
+.home .controls {justify-content:space-between; margin-top:16px}
 :root {
   font: var(--ds-font-body, 15px/1.55 "Segoe UI", sans-serif);
   color: var(--ds-text,#192f35);
