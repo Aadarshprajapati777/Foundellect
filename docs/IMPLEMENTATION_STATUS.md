@@ -58,9 +58,49 @@ Tests belong in backend/app/tests or apps/forge-app/tests, plus installed-site a
 |Assignable agent (stretch)|integrations/atlassian/a2a, POST a2a|Jira assignment and task lifecycle|
 |Marketplace (stretch)|release|Listing or review ticket|
 
-Stage 0 installed-site acceptance: **pending** development deployment,
-Jira installation and site tests. Registration, authentication and HTTPS
-preflight with the configured development remote have passed.
+## Development deployment and installation
+
+**Deployed and installed; signed-in site acceptance is still blocked.**
+Source `278c181`. Forge CLI 16.1.0, app `c85cbfe3-0d31-4c7c-b3bf-fc6090c4ab0c`,
+development environment `4816c450-c4a0-428d-a610-22ae668bb06a`.
+No staging or production deployment. Forge classified the target Jira
+site as a production site, so only designated test data may be used.
+
+- `forge deploy -e development`: **Success**, version **2.0.0**,
+  `createdAt=2026-12-15T20:21:18.902Z`, deployed `2026-12-15T20:21:39.483Z`.
+  `deploy list --json` reports environment key `default`, major 2, build tag
+  `N/A`, active until `2027-03-15T20:21:18.902Z`. The CLI did not expose
+  a separate deployment UUID. Use environment + version + timestamp to
+  identify this deployment. Not eligible for the Runs on Atlassian badge.
+- Jira on `geekaadarshdev.atlassian.net`: **Up-to-date** per `install list`,
+  installation ID `25b48cee-1785-4adb-b7ff-27378821567e`, major `2 (Latest)`.
+  [Open the installed global page](https://geekaadarshdev.atlassian.net/jira/apps/c85cbfe3-0d31-4c7c-b3bf-fc6090c4ab0c/4816c450-c4a0-428d-a610-22ae668bb06a).
+- Reviewed the manifest before installation. The non-interactive CLI printed
+  and accepted the same five scopes without pausing: `read:jira-work`,
+  `write:jira-work`, `read:graph:issue:jira`, `read:graph:issue-status:jira`,
+  `read:graph:pull-request:external`. Confirmed scopes in deployed version
+  details. The installer listed only the configured ngrok domain for egress.
+
+### Live checks and limitations
+
+|Check|Observed|Remaining evidence|
+|---|---|---|
+|Global page|Deployed `founder-home`; link returned HTTP 200 Jira shell, no Foundellect content in anonymous HTML|Signed-in Apps menu, consent, rendered dashboard and resolver results|
+|Project page|`delivery` in deployed version|Open from a designated test project and compare Jira work|
+|Issue panel|`evidence` in deployed version; CDN icon HTTP 200|Open panel on designated test issue, verify sources and timestamps|
+|Jira project and issue reads|Anonymous `/rest/api/3/myself` HTTP 401; anonymous project search for Foundellect returned zero matches|No signed-in Jira user context or test keys supplied. This is not evidence that no project exists.|
+|Teamwork Graph|Three read scopes present|No user-context traversal run. Check a known blocking link and linked code change, plus empty/denied paths.|
+|Rovo|Agent and skill in linted manifest; deployed GET actions observed|Discovery and an actual question with cited tool results require a Rovo-enabled account|
+|MCP `get-project-health`|Not invoked|Admin enablement, OAuth consent, list and call with test project|
+|MCP `get-issue-context`|Not invoked|Same prerequisites, call with test issue and compare Graph links|
+|MCP transport|Real app endpoint returned HTTP 401 `invalid_token` to unsigned initialize; OAuth protected-resource metadata returned the app URL|Not a successful session or tool discovery; no authorized MCP client connected|
+|Remote|Unsigned POST `/api/v1/approvals` and GET `/api/v1/memory/decisions` both HTTP 401|No valid FIT invocation verified|
+|Comment, expiry and replay|Local tests only; no live Jira mutation, project or issue creation|Dedicated test issue and explicit approval. Verify expiry without a write, one approved POST and GET readback, single-use rejection and audit receipt.|
+|Runtime logs|API container logs showed startup and no error lines. Forge log retrieval was inconclusive; later CLI calls reported `Not logged in`.|Reauthenticate, exercise the UI, then run `scripts/forge-verify.ps1`. No claim of error-free invocations.|
+
+`scripts/forge-verify.ps1` is read-only. Its authentication failure path
+was exercised; the successful path requires renewed CLI access. Never
+commit raw logs containing identities, tokens, or customer data.
 
 ## First increment - local verification only
 
@@ -99,8 +139,10 @@ preflight with the configured development remote have passed.
   The resolver requires HTTP 201, a separate user-context GET of that comment,
   matching ID, author and approved text, and a matching persisted receipt
   before reporting success. Ambiguous responses do not cause a second POST.
-  Local validation: 15 TypeScript tests, production UI build and 8 Python
-  tests against PostgreSQL 16. No live comment has been posted or verified.
+  Local validation: 15 TypeScript tests at preflight, production UI build
+  and 8 Python tests against PostgreSQL 16. A new scope/egress regression
+  test brings the passing TypeScript total to 16 after installation.
+  No live comment has been posted or verified.
 - Compose: verified fresh PostgreSQL initialization and migration, a separate
   non-owner API role, and HTTP 401 with a request ID on an unsigned POST to
   the loopback API. A separate opt-in Compose overlay connects the API
@@ -116,10 +158,10 @@ This is not a Forge CLI rejection. CLI 16.1.0's `@forge/lint` uses local
 manifest rules plus an authenticated server-side predeployment check for
 schema validation. See the [matching developer report](https://community.developer.atlassian.com/t/104841).
 
-Authenticated `forge.cmd whoami` and `environments list` succeeded in the
-agent session after registration. The registered app has development,
-staging and production environments. `install list` returned no installations;
-`deploy list -e development` returned no deployments in the last 30 days.
+Authenticated `forge.cmd whoami` and `environments list` succeeded before
+deployment. The registered app has development, staging and production
+environments. The development deployment above supersedes the initial
+empty installation list.
 
 The full `scripts/forge-check.ps1` passed against the real, stable HTTPS
 origin after restarting the ngrok container. Authenticated development lint

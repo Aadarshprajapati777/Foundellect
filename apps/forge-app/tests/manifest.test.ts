@@ -4,7 +4,17 @@ import test from "node:test";
 import { parse } from "yaml";
 import { questionFor } from "../static/Foundellect-ui/src/copilot";
 
-const {app,modules} = parse(readFileSync("manifest.yml","utf8"));
+const {app,modules,permissions,remotes} = parse(readFileSync("manifest.yml","utf8"));
+
+test("the installation requests only the reviewed Jira and Graph scopes and remote",()=>{
+  assert.deepEqual([...permissions.scopes].sort(),[
+    "read:graph:issue-status:jira","read:graph:issue:jira","read:graph:pull-request:external",
+    "read:jira-work","write:jira-work"
+  ]);
+  assert.deepEqual(permissions.external,{fetch:{backend:[{remote:"foundellect"}]}});
+  assert.deepEqual(remotes,[{key:"foundellect",baseUrl:"${FOUNDELLECT_REMOTE}",
+    operations:["compute","storage"],storage:{inScopeEUD:true}}]);
+});
 
 test("the development remote targets the registered Forge app",()=>{
   const example = readFileSync("../../.env.example","utf8");
