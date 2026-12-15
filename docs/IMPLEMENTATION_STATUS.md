@@ -58,8 +58,9 @@ Tests belong in backend/app/tests or apps/forge-app/tests, plus installed-site a
 |Assignable agent (stretch)|integrations/atlassian/a2a, POST a2a|Jira assignment and task lifecycle|
 |Marketplace (stretch)|release|Listing or review ticket|
 
-Stage 0 installed-site acceptance: **blocked** pending the Jira development
-site and public HTTPS remote. Registration and authentication verified.
+Stage 0 installed-site acceptance: **pending** development deployment,
+Jira installation and site tests. Registration, authentication and HTTPS
+preflight with the configured development remote have passed.
 
 ## First increment - local verification only
 
@@ -102,7 +103,8 @@ site and public HTTPS remote. Registration and authentication verified.
   tests against PostgreSQL 16. No live comment has been posted or verified.
 - Compose: verified fresh PostgreSQL initialization and migration, a separate
   non-owner API role, and HTTP 401 with a request ID on an unsigned POST to
-  the loopback API. No public tunnel or Atlassian site is connected.
+  the loopback API. A separate opt-in Compose overlay connects the API
+  to the account-bound ngrok development domain.
 - Unstarted rows remain sequenced behind the installed launch-risk workflow
   (SRS 23.3). No simulated data or substitute service in the application.
 
@@ -119,12 +121,12 @@ agent session after registration. The registered app has development,
 staging and production environments. `install list` returned no installations;
 `deploy list -e development` returned no deployments in the last 30 days.
 
-The full `npm run preflight` passed with the registered app and all Rovo
-metadata intact. Authenticated `forge lint -e development` reported no
-issues. This diagnostic used `https://foundellect.invalid` only for lint;
-it is not configured for deployment. The local development API runs on
-127.0.0.1:8010 and rejected unsigned requests with HTTP 401. Repeat preflight
-with the actual HTTPS remote before deployment. Live FIT acceptance, Jira,
-Graph, Rovo, MCP and approval-controlled writes remain unverified.
+The full `scripts/forge-check.ps1` passed against the real, stable HTTPS
+origin after restarting the ngrok container. Authenticated development lint
+reported no issues with all Rovo metadata intact. An unsigned public POST
+returned 401, public OpenAPI returned 404, and the agent has no database
+network access. Docker restarts the agent, API and database unless stopped.
+The host must remain online; this is not production hosting.
+No live FIT acceptance, Jira, Graph, Rovo, MCP or approved writes verified yet.
 
 Review remaining transitive npm audit findings in both packages before release.

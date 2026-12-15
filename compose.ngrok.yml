@@ -1,0 +1,44 @@
+# Opt in explicitly. Normal Compose runs and test projects stay private.
+services:
+  db:
+    restart: unless-stopped
+  api:
+    restart: unless-stopped
+    networks: [default, edge]
+    environment:
+      PUBLIC_REMOTE: "true"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import http.client; c=http.client.HTTPConnection('127.0.0.1',8000,timeout=3); c.request('POST','/api/v1/approvals'); exit(0 if c.getresponse().status == 401 else 1)"
+      interval: 30s
+      start_period: 15s
+      start_interval: 2s
+      timeout: 5s
+  ngrok:
+    # Official ngrok agent 3.39.15, pinned to the tested image.
+    image: ngrok/ngrok@sha256:12a5c331cf3698cafcabe7ea799ddf12b03bbaca167799f69f4c3ad5d3b600d3
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [edge]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command:
+      - http
+      - http://api:8000
+      - --config=/etc/ngrok.yml
+      - --url=${FOUNDELLECT_REMOTE:?Set the account-bound HTTPS domain in .env}
+      - --inspect=false
+    volumes:
+      - type: bind
+        source: ${NGROK_CONFIG_FILE:-${LOCALAPPDATA}/ngrok/ngrok.yml}
+        target: /etc/ngrok.yml
+        read_only: true
+        bind:
+          create_host_path: false
+networks:
+  edge:

@@ -51,12 +51,38 @@ curl.exe -i -X POST http://127.0.0.1:8010/api/v1/approvals
 
 Expect a successful one-shot migration, a running API and `401` for the
 unsigned request. This checks local reachability and denial, not FIT acceptance.
-Only the API is published, on loopback. Point a separately approved HTTPS
-development tunnel at **8010**, not PostgreSQL. Disable request capture on
-the tunnel to avoid recording Forge tokens. Export `FOUNDELLECT_REMOTE`
-in the Forge CLI shell; Compose's `.env` is not a substitute
-for that shell configuration. Restart `api` when changing ARIs. Stop with
-`docker compose stop`.
+Only the API is published, on loopback. Stop with `docker compose stop`.
+
+### Stable HTTPS for Forge development
+
+Use the [account-bound ngrok dev domain](https://ngrok.com/docs/pricing-limits/free-plan-limits),
+not a random tunnel URL. Configure `FOUNDELLECT_REMOTE` once in the root
+`.env` as an unquoted HTTPS origin. The Windows ngrok agent must already
+be configured. The Compose overlay mounts its config file read-only into
+the official agent container, without copying the token into this repository.
+On other systems set `NGROK_CONFIG_FILE` to the absolute agent config path.
+
+```powershell
+docker compose -f docker-compose.yml -f compose.ngrok.yml up -d --build ngrok
+.\scripts\forge-check.ps1
+```
+
+The overlay connects the agent only to the API network. Neither PostgreSQL
+nor the inspector is published. Request inspection and public API docs
+are disabled. The API, database and agent restart with Docker unless
+explicitly stopped. Keep Docker Desktop running and the machine awake.
+The URL survives restarts; the service is offline while the host is off.
+Use the overlay on subsequent development starts. Do not run another agent
+on this domain. To take the public endpoint offline intentionally:
+
+```powershell
+docker compose -f docker-compose.yml -f compose.ngrok.yml stop ngrok
+```
+
+The checker loads only `FOUNDELLECT_REMOTE` from `.env` if not already
+exported, probes the unsigned endpoint and sets the variable for Forge
+commands in the same PowerShell session. Never deploy a development
+tunnel as a production remote.
 
 For an independent database test run use a separate project and volume:
 

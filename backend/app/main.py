@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
@@ -13,7 +14,10 @@ from app.auth.forge import authenticate
 from app.memory.decisions import router as decisions
 from app.transaction import Transaction
 
-app = FastAPI(title="Foundellect", dependencies=[Depends(authenticate)])
+app = FastAPI(
+    title="Foundellect", dependencies=[Depends(authenticate)],
+    openapi_url=None if os.getenv("PUBLIC_REMOTE") == "true" else "/openapi.json",
+)
 app.include_router(decisions)
 POLICY = 1
 

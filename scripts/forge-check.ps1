@@ -20,12 +20,23 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "This PowerShell session cannot access the Forge login." }
     Write-Host "Forge recognizes the signed-in account."
 
+    $localConfig = Join-Path $root ".env"
+    if (!$env:FOUNDELLECT_REMOTE -and (Test-Path $localConfig)) {
+        $setting = Select-String -Path $localConfig -Pattern '^FOUNDELLECT_REMOTE=(https://[^\s]+)$'
+        if ($setting) { $env:FOUNDELLECT_REMOTE = $setting.Matches[0].Groups[1].Value }
+    }
     $remote = $env:FOUNDELLECT_REMOTE -as [uri]
     if (!$remote -or !$remote.IsAbsoluteUri -or $remote.Scheme -ne 'https' -or
         $remote.UserInfo -or $remote.PathAndQuery -ne '/' -or $remote.Fragment -or
         $remote.IsLoopback -or $remote.Host -match '\.(invalid|atlassian\.net)$') {
         throw "Set FOUNDELLECT_REMOTE to the public HTTPS origin of the FastAPI service, not the Jira site."
     }
+    $probe = $remote.GetLeftPart([UriPartial]::Authority) + "/api/v1/approvals"
+    $status = & curl.exe --silent --show-error --max-time 12 --output NUL --write-out '%{http_code}' --request POST $probe
+    if ($LASTEXITCODE -ne 0 -or $status -ne "401") {
+        throw "The public approvals endpoint must reject an unsigned POST with HTTP 401. Check the remote before deployment."
+    }
+    Write-Host "The HTTPS remote is reachable and rejects unsigned requests."
 
     & $forge environments list --non-interactive
     if ($LASTEXITCODE -ne 0) { throw "Could not confirm the registered app's environments." }
