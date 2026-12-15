@@ -6,6 +6,15 @@ import { questionFor } from "../static/Foundellect-ui/src/copilot";
 
 const {app,modules} = parse(readFileSync("manifest.yml","utf8"));
 
+test("the development remote targets the registered Forge app",()=>{
+  const example = readFileSync("../../.env.example","utf8");
+  const id = /^ari:cloud:ecosystem::app\/([0-9a-f-]{36})$/.exec(app.id)?.[1];
+  assert.ok(id);
+  assert.equal(example.match(/^FORGE_APP_ID=(.+)$/m)?.[1],app.id);
+  assert.equal(example.match(/^FORGE_ENVIRONMENT_ID=(.+)$/m)?.[1],
+    `ari:cloud:ecosystem::environment/${id}/4816c450-c4a0-428d-a610-22ae668bb06a`);
+});
+
 test("the question opens this app's agent for the reviewed target",()=>{
   const {agentKey,agentName,prompt} = questionFor("WEB-1","Why is launch at risk?");
   const agent = modules["rovo:agent"].find((a:{key:string})=>a.key===agentKey);

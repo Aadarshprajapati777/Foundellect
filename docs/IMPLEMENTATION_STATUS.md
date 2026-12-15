@@ -58,8 +58,8 @@ Tests belong in backend/app/tests or apps/forge-app/tests, plus installed-site a
 |Assignable agent (stretch)|integrations/atlassian/a2a, POST a2a|Jira assignment and task lifecycle|
 |Marketplace (stretch)|release|Listing or review ticket|
 
-Stage 0 installed-site acceptance: **blocked** pending Forge registration,
-test tenant and remote hosting. No deployment or bonus claims.
+Stage 0 installed-site acceptance: **blocked** pending the Jira development
+site and public HTTPS remote. Registration and authentication verified.
 
 ## First increment - local verification only
 
@@ -98,7 +98,7 @@ test tenant and remote hosting. No deployment or bonus claims.
   The resolver requires HTTP 201, a separate user-context GET of that comment,
   matching ID, author and approved text, and a matching persisted receipt
   before reporting success. Ambiguous responses do not cause a second POST.
-  Local validation: 14 TypeScript tests, production UI build and 8 Python
+  Local validation: 15 TypeScript tests, production UI build and 8 Python
   tests against PostgreSQL 16. No live comment has been posted or verified.
 - Compose: verified fresh PostgreSQL initialization and migration, a separate
   non-owner API role, and HTTP 401 with a request ID on an unsigned POST to
@@ -113,18 +113,18 @@ test tenant and remote hosting. No deployment or bonus claims.
 This is not a Forge CLI rejection. CLI 16.1.0's `@forge/lint` uses local
 manifest rules plus an authenticated server-side predeployment check for
 schema validation. See the [matching developer report](https://community.developer.atlassian.com/t/104841).
-Keep the complete manifest. Contract tests check metadata and skill/tool
-wiring, not platform acceptance. The owner's interactive PowerShell login and
-`forge.cmd whoami` succeeded. The agent's PowerShell with the same local
-Forge 16.1.0 and Node 24.22.1 still reports "Not logged in". Preflight
-passed 14 tests and the production UI build, stopping at the identity check.
-Direct `environments list` and `lint -e development` stopped during manifest
-interpolation: `FORGE_APP_ID` is unset. `FOUNDELLECT_REMOTE` is also unset.
-The owner confirmed Foundellect was not registered. The subsequent user-side
-check and a plain local `forge.cmd whoami` both returned "Not logged in".
-`scripts/forge-register.ps1` supports interactive first registration without
-writing to the application manifest. Registration is not yet confirmed.
-Run `scripts/forge-check.ps1` after registration with the real remote origin.
-No server-side lint, deployment, installation or live writes verified.
+
+Authenticated `forge.cmd whoami` and `environments list` succeeded in the
+agent session after registration. The registered app has development,
+staging and production environments. `install list` returned no installations;
+`deploy list -e development` returned no deployments in the last 30 days.
+
+The full `npm run preflight` passed with the registered app and all Rovo
+metadata intact. Authenticated `forge lint -e development` reported no
+issues. This diagnostic used `https://foundellect.invalid` only for lint;
+it is not configured for deployment. The local development API runs on
+127.0.0.1:8010 and rejected unsigned requests with HTTP 401. Repeat preflight
+with the actual HTTPS remote before deployment. Live FIT acceptance, Jira,
+Graph, Rovo, MCP and approval-controlled writes remain unverified.
 
 Review remaining transitive npm audit findings in both packages before release.

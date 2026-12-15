@@ -53,8 +53,8 @@ Expect a successful one-shot migration, a running API and `401` for the
 unsigned request. This checks local reachability and denial, not FIT acceptance.
 Only the API is published, on loopback. Point a separately approved HTTPS
 development tunnel at **8010**, not PostgreSQL. Disable request capture on
-the tunnel to avoid recording Forge tokens. Export `FOUNDELLECT_REMOTE` and
-`FORGE_APP_ID` in the Forge CLI shell; Compose's `.env` is not a substitute
+the tunnel to avoid recording Forge tokens. Export `FOUNDELLECT_REMOTE`
+in the Forge CLI shell; Compose's `.env` is not a substitute
 for that shell configuration. Restart `api` when changing ARIs. Stop with
 `docker compose stop`.
 
@@ -70,7 +70,7 @@ Remove-Item Env:LOCAL_DB
 ## Installed-site checklist
 
 1. Resolve the [platform gates](docs/IMPLEMENTATION_STATUS.md). Use an authorized
-   developer account and a dedicated development site. Set `FORGE_APP_ID` and
+   developer account and a dedicated development site. Set
    `FOUNDELLECT_REMOTE` (the HTTPS origin of the remote) in the CLI environment.
 2. From `apps/forge-app` run `npm run preflight`. Require a clean result before an
    approved development deployment and test installation. Check requested
@@ -103,28 +103,17 @@ forge.cmd login
 forge.cmd whoami
 ```
 
-For the **first registration only**, after checking that the owning developer
-space does not already contain Foundellect, run `.\scripts\forge-register.ps1`
-from the root. It uses the interactive CLI login if needed and leaves all
-developer-space and terms prompts to you. Use `-WhatIf` to preview instead.
-The CLI writes the new app ARI into `.tools\registration\manifest.yml`, which
-is ignored by Git and **never** used for deployment. The checker reads this
-ARI automatically. If registration is interrupted, check the developer console
-before retrying: an app may have been created even if the command failed.
-All preflight linting and deployment must use `apps\forge-app\manifest.yml`.
+Foundellect is already registered. **Do not run `forge register` again.**
+The application manifest contains the issued app ARI. The Compose example
+uses the same app and the development environment only. All preflight linting
+and deployment must use `apps\forge-app\manifest.yml`.
 
 If the IDE terminal is authenticated but an automation session is not, run
 `.\scripts\forge-check.ps1` from the repository root in the authenticated
 PowerShell session. The script uses the same local `forge.cmd`, checks the
-two manifest inputs, lists the app environments and runs preflight. It never
-copies credentials or registers, deploys or installs anything. Set the two
-inputs in that shell using the existing app ARI from the developer console
-and the actual remote HTTPS origin. Do not substitute the Jira site URL.
+remote origin, lists the app environments and runs preflight. It never
+copies credentials or registers, deploys or installs anything. Set
+`FOUNDELLECT_REMOTE` to the actual remote HTTPS origin, not the Jira site URL.
 
 For a fresh checkout install the supported Node version and Forge CLI 16.1.0
-first. [Register](https://developer.atlassian.com/platform/forge/cli-reference/register/)
-only once, after selecting the owning developer space. Registration writes the
-app ARI to the manifest. Keep that ARI for subsequent runs and do not repeat
-registration to fix a lint failure. If using the committed environment-based
-manifest, supply that same ARI as `FORGE_APP_ID`. The preflight does not
-register, deploy, install, modify the manifest or approve any lint findings.
+first. With the CLI on your PATH, use `npm run preflight` from `apps/forge-app`.
