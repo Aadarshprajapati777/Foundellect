@@ -63,7 +63,7 @@ async function authorize(page:Page) {
       });
     });
     const tab=await page.context().newPage();
-    console.log("Review read-only OAuth access for geekaadarshdev.atlassian.net in Edge.");
+    console.log("Review read-only OAuth access for geekaadarshdev.atlassian.net in the new browser tab.");
     await tab.goto(login.toString(),{waitUntil:"commit"});
     let timer:NodeJS.Timeout|undefined;
     const authorizationCode=await Promise.race([code,new Promise<string>(resolve=>{

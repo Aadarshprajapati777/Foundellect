@@ -1,4 +1,6 @@
 # Guided verification only. All login and consent prompts stay on the user's desktop.
+param([ValidateSet("Edge","Brave")][string]$Browser = "Edge")
+
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $oldPath = $env:Path
@@ -15,8 +17,8 @@ try {
             & $forge login
         }
     }
-    Write-Host "Sign in to Jira in the fresh Edge window. Return here for each prompt."
-    npm.cmd run verify:live --prefix apps/forge-app
+    Write-Host "Sign in to Jira in the fresh $Browser window. Return here for each prompt."
+    npm.cmd run verify:live --prefix apps/forge-app -- "--browser=$Browser"
     $result = $LASTEXITCODE
     if ($result -ne 0) { Write-Host "Some live checks remain pending. Do not repeat any uncertain write." }
     & $forge whoami --non-interactive | Out-Null

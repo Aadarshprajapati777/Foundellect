@@ -1,4 +1,5 @@
 import { appendFileSync, existsSync } from "node:fs";
+import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { chromium, type Page, type Frame } from "playwright-core";
 import { z } from "zod";
@@ -149,7 +150,16 @@ async function inspectSite(page:Page):Promise<Item|undefined> {
 }
 
 async function main() {
-  const browser=await chromium.launch({channel:"msedge",headless:false});
+  const brave=process.argv.some(arg=>arg.toLowerCase()==="--browser=brave");
+  const executablePath=brave ? [process.env.ProgramFiles,process.env["ProgramFiles(x86)"],process.env.LOCALAPPDATA]
+    .flatMap(root=>root ? [join(root,"BraveSoftware","Brave-Browser","Application","brave.exe")] : [])
+    .find(file=>existsSync(file)) : undefined;
+  if (brave && !executablePath) {
+    console.error("Brave was not found in a standard Windows installation folder.");
+    process.exitCode=2;
+    return;
+  }
+  const browser=await chromium.launch({headless:false,...(brave ? {executablePath} : {channel:"msedge"})});
   try {
     const page=await browser.newPage();
     const item=await inspectSite(page);

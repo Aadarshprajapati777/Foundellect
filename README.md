@@ -97,8 +97,10 @@ Remove-Item Env:LOCAL_DB
 
 For the registered development installation on Windows, run
 `.\scripts\verify-live.ps1` from the repository root in interactive PowerShell.
-Use the official Forge prompt for CLI login and sign in to Jira in the new
-Edge window. Do not paste credentials into an assistant or save them in `.env`.
+Use `.\scripts\verify-live.ps1 -Browser Brave` to use Brave instead of Edge.
+The guided run uses a separate browser profile and requires its own Jira sign-in.
+For manual checks, open the installed app link in your normal signed-in browser.
+Use the official Forge prompt for CLI login. Never share credentials or save them in `.env`.
 Run one check at a time. This does not register or deploy a Forge app.
 
 - The default `npm run verify:jira --prefix apps/forge-app` remains read-only.
