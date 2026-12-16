@@ -198,6 +198,25 @@ reported no issues with all Rovo metadata intact. An unsigned public POST
 returned 401, public OpenAPI returned 404, and the agent has no database
 network access. Docker restarts the agent, API and database unless stopped.
 The host must remain online; this is not production hosting.
+
+### December 16 follow-up
+
+At 09:05 UTC, the earlier healthy remote was **offline**: Docker Desktop's
+Linux engine was unreachable, loopback port 8010 refused the connection,
+and the public approvals URL returned 404 `ERR_NGROK_3200`. This is a
+tunnel outage, not an authorization response. No deployment or service
+restart was performed. Verify HTTP 401 again after Docker recovers.
+The workspace CLI still reported `Not logged in`.
+
+`npm run verify:jira --prefix apps/forge-app` starts a fresh Edge window
+for interactive Jira sign-in. It checks the installed development UI and
+only looks up the designated FTEST project and named test issues for
+comparison. No storage state is saved, no Jira mutation is requested, and
+no raw responses are printed. `PENDING` does not establish a successful
+integration. The browser test requires user sign-in and, when collapsed,
+manual opening of the issue panel.
+The first run opened Edge but timed out waiting for an authenticated
+Jira identity. It did not reach the signed-in page or FTEST checks.
 No live FIT acceptance, Jira, Graph, Rovo, MCP or approved writes verified yet.
 
 Review remaining transitive npm audit findings in both packages before release.
