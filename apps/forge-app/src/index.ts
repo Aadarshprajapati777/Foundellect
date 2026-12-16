@@ -5,7 +5,7 @@ import { issueKey, lookup, projectKey } from "./domain";
 import { decide, prepare, StaleReview } from "./resolvers/approval";
 import { Conflict, decisionHistory, saveDecision } from "./resolvers/decisions";
 import { AccessError, inspect, overview } from "./resolvers/jira";
-import { actionIdentity } from "./rovo/context";
+import { actionIdentity, IdentityError } from "./rovo/context";
 
 const identity = z.object({cloudId:z.uuid(),accountId:z.string().min(1)});
 const resolver = new Resolver();
@@ -38,12 +38,26 @@ for (const [name, run] of Object.entries(operations)) {
 }
 export const handler = resolver.getDefinitions();
 
-export function health(input:unknown,context:unknown) {
-  return readTool("get-project-health",z.object({projectKey}).parse(input).projectKey,context);
+export async function health(input:unknown,context:unknown) {
+  return runAction("get-project-health", input, context, (value) =>
+    z.object({projectKey}).parse(value).projectKey);
 }
 
-export function issueContext(input:unknown,context:unknown) {
-  return readTool("get-issue-context",z.object({issueKey}).parse(input).issueKey,context);
+export async function issueContext(input:unknown,context:unknown) {
+  return runAction("get-issue-context", input, context, (value) =>
+    z.object({issueKey}).parse(value).issueKey);
+}
+
+async function runAction(tool:string, input:unknown, context:unknown, readKey:(value:unknown)=>string) {
+  try {
+    const key = readKey(input);
+    return await readTool(tool, key, context);
+  } catch (error) {
+    if (error instanceof z.ZodError) return {error:"A valid Jira key is required."};
+    if (error instanceof IdentityError) return {error:"Could not confirm the Jira user for this request."};
+    if (error instanceof AccessError) return {error:"Check the Jira key and your permissions for this action."};
+    return {error:"Could not read Jira. Check the key, permissions, and connection."};
+  }
 }
 
 async function readTool(tool:string,key:string,context:unknown) {
@@ -51,7 +65,7 @@ async function readTool(tool:string,key:string,context:unknown) {
   const {cloudId,accountId} = actionIdentity(context,installation?.contexts ?? []);
   let outcome = "failed";
   try {
-    const report = await inspect(key,cloudId);
+    const report = await inspect(key,cloudId,{invocationId,operation:tool});
     outcome = "read";
     return report;
   } finally {

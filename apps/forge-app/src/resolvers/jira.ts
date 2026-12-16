@@ -27,14 +27,17 @@ export async function canComment(key: string) {
   if ((await read(response)).permissions?.ADD_COMMENTS?.havePermission !== true) throw new AccessError();
 }
 
-export async function inspect(key: string, cloud: string): Promise<Report> {
+export async function inspect(key: string, cloud: string, context: {invocationId?:string; operation?:string} = {}): Promise<Report> {
   const checked = new Date().toISOString();
   const today = checked.slice(0,10);
   if (key.includes("-") || /^\d+$/.test(key)) {
     const item = await loadIssue(key);
-    const readGraph = api.asUser().requestTeamworkGraph;
+    const readGraph = (query:string, variables?:{id:string;after?:string|null}) =>
+      api.asUser().requestTeamworkGraph(query, variables);
+    const graphContext = {invocationId: context.invocationId, operation: context.operation, target: item.key};
     const [graph, changes] = await Promise.all([
-      blockers(readGraph,cloud,item.id), pullRequests(readGraph,cloud,item.id)
+      blockers(readGraph, cloud, item.id, graphContext),
+      pullRequests(readGraph, cloud, item.id, graphContext)
     ]);
     const work = assess(item,today);
     return {target:item.key, checked, work:[work], more:false,

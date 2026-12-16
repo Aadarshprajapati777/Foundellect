@@ -5,7 +5,7 @@ import { blockers, pullRequests } from "../src/teamwork-graph/blockers";
 const prefix = "ari:cloud:jira:site:issue/";
 function page(ids:string[], cursor:string|null = null) {
   return {status:200,ok:true,json:async()=>({data:{jiraWorkItemHierarchy:{
-    edges:ids.map(id=>({node:{id,title:"Test dependency",status:{name:"In review"}}})),
+    edges:ids.map(id=>({node:{id,summary:"Test dependency",status:{name:"In review"}}})),
     pageInfo:{hasNextPage:!!cursor,endCursor:cursor}
   }}})};
 }
@@ -44,4 +44,51 @@ test("empty Graph results stay distinct from missing or malformed responses", as
   assert.ok(denied.warning);
   const invalid = await pullRequests(async()=>page([]),"site","1");
   assert.ok(invalid.warning);
+});
+
+test("partial GraphQL errors keep valid blocker data and report partial status", async()=>{
+  const result = await blockers(async()=>({
+    status:200, ok:true,
+    json:async()=>({
+      data:{jiraWorkItemHierarchy:{
+        edges:[{node:{id:prefix+"2",summary:"Test dependency",status:{name:"In review"}}}],
+        pageInfo:{hasNextPage:false,endCursor:null}
+      }},
+      errors:[{message:"Some items were filtered", extensions:{code:"PARTIAL"}}]
+    })
+  }),"site","1");
+  assert.deepEqual(result.items.map(i=>i.id),["2"]);
+  assert.match(result.warning ?? "",/Some blocking relationships are unavailable/);
+});
+
+test("GraphQL permission errors return a permission warning without throwing", async()=>{
+  const result = await blockers(async()=>({
+    status:200, ok:true,
+    json:async()=>({data:null, errors:[{message:"Forbidden", extensions:{code:"FORBIDDEN"}}]})
+  }),"site","1");
+  assert.deepEqual(result.items,[]);
+  assert.match(result.warning ?? "",/permissions|access/i);
+});
+
+test("invalid GraphQL query errors are classified clearly", async()=>{
+  const result = await pullRequests(async()=>({
+    status:200, ok:true,
+    json:async()=>({errors:[{message:"Cannot query field \"x\" on type Query"}]})
+  }),"site","1");
+  assert.deepEqual(result.items,[]);
+  assert.match(result.warning ?? "",/query was not accepted/i);
+});
+
+test("network failures are reported as connection failures", async()=>{
+  const result = await pullRequests(async()=>{ throw new Error("ETIMEDOUT network"); },"site","1");
+  assert.deepEqual(result.items,[]);
+  assert.match(result.warning ?? "",/connection failed/i);
+});
+
+test("missing linked code changes returns an empty successful result", async()=>{
+  const result = await pullRequests(async()=>({
+    status:200, ok:true,
+    json:async()=>({data:{jiraWorkItemLinkedExternalPullRequests:{edges:[],pageInfo:{hasNextPage:false}}}})
+  }),"site","1");
+  assert.deepEqual(result,{items:[]});
 });
