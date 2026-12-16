@@ -95,6 +95,33 @@ Remove-Item Env:LOCAL_DB
 
 ## Installed-site checklist
 
+For the registered development installation on Windows, run
+`.\scripts\verify-live.ps1` from the repository root in interactive PowerShell.
+Use the official Forge prompt for CLI login and sign in to Jira in the new
+Edge window. Do not paste credentials into an assistant or save them in `.env`.
+Run one check at a time. This does not register or deploy a Forge app.
+
+- The default `npm run verify:jira --prefix apps/forge-app` remains read-only.
+  The guided launcher adds optional setup, Rovo, a user-controlled comment
+  review and an external MCP client. Enter skips an optional action.
+- Type `FTEST` only after checking each proposal. Setup validates project
+  key availability separately from a Jira 404. It refuses a differently
+  named project, unexpected work, duplicate titles and partial issue lists.
+  Check Jira directly before retrying any interrupted create or link operation.
+- For Rovo, confirm the agent name, cited issue keys and tool results. A
+  sidebar opening alone is not evidence of a grounded answer.
+- Comment approval requires a manual click in Jira. The runner checks the
+  preview, then compares the resulting Jira comment ID, text and author.
+  To test expiry, allow the preview to expire before attempting approval.
+  Do not repeat an uncertain post.
+- The optional SDK client uses Atlassian OAuth with a loopback callback and
+  PKCE. Select only `geekaadarshdev.atlassian.net` and review the requested
+  access. Tokens and the browser session are not saved. The client compares
+  the two read-tool reports with Jira rather than trusting a successful HTTP
+  response. OAuth client registration is distinct from Forge app registration.
+- Only check labels and timestamps go to the ignored `.tools/live-checks.log`.
+  An absent, skipped or `PENDING` result is not a pass.
+
 1. Resolve the [platform gates](docs/IMPLEMENTATION_STATUS.md). Use an authorized
    developer account and a dedicated development site. Set
    `FOUNDELLECT_REMOTE` (the HTTPS origin of the remote) in the CLI environment.

@@ -219,4 +219,19 @@ The first run opened Edge but timed out waiting for an authenticated
 Jira identity. It did not reach the signed-in page or FTEST checks.
 No live FIT acceptance, Jira, Graph, Rovo, MCP or approved writes verified yet.
 
+**09:25 UTC recovery:** starting Docker Desktop brought the existing
+database, API and ngrok containers back online. The same public origin
+returned 401 for unsigned approval POST and decision history GET. The API
+and database health checks passed. No redeployment or URL change.
+The owner reports external MCP exposure enabled at the app level. OAuth
+and tool execution are separate checks. Anonymous Jira project-key validation
+returned 401; only a signed-in check can authorize the FTEST setup.
+
+**Guided verification:** `scripts/verify-live.ps1` launched in an interactive
+PowerShell window. The user must sign in directly and review any FTEST setup,
+Rovo and OAuth prompts. The test does not click the Jira approval button.
+The external SDK client checks both read tools against a matching Jira issue.
+18 local TypeScript tests passed, including setup guards and evidence matching;
+these are not authenticated integration results. No new deployment.
+
 Review remaining transitive npm audit findings in both packages before release.
