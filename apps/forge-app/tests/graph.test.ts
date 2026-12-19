@@ -34,7 +34,7 @@ test("partial evidence survives rate limiting", async()=>{
     ? {...page([]),status:429,ok:false}
     : page([prefix+"2"],"more"),"site","1");
   assert.equal(result.items.length,1);
-  assert.match(result.warning!,/rate limit/);
+  assert.match(result.warning!,/temporarily unavailable|rate limit|try again/i);
 });
 
 test("empty Graph results stay distinct from missing or malformed responses", async()=>{
@@ -91,4 +91,13 @@ test("missing linked code changes returns an empty successful result", async()=>
     json:async()=>({data:{jiraWorkItemLinkedExternalPullRequests:{edges:[],pageInfo:{hasNextPage:false}}}})
   }),"site","1");
   assert.deepEqual(result,{items:[]});
+});
+
+test("transient Graph permission rate limits are treated as temporary unavailability", async()=>{
+  const result = await blockers(async()=>({
+    status:200, ok:true,
+    json:async()=>({errors:[{message:"Permission checks are temporarily unavailable. Please retry after a short delay.", extensions:{code:"PERMISSION_RATE_LIMITED"}}]})
+  }),"site","1");
+  assert.deepEqual(result.items,[]);
+  assert.match(result.warning ?? "",/temporarily unavailable|try again/i);
 });

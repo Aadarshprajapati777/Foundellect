@@ -11,10 +11,12 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.auth.forge import authenticate
 from app.memory.decisions import router as decisions
+from app.memory.graph import router as memory_graph
 from app.transaction import Transaction
 
 app = FastAPI(title="Foundellect", dependencies=[Depends(authenticate)])
 app.include_router(decisions)
+app.include_router(memory_graph)
 POLICY = 1
 
 

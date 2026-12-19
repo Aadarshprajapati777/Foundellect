@@ -43,6 +43,29 @@ export type Report = {
   graph?: Blockers; changes?: PullRequests; recommendation?: string
 };
 
+export type FounderReport = {
+  window: "daily" | "weekly";
+  checked: string;
+  project: string;
+  shipped: Work[];
+  slipped: Work[];
+  blocked: Work[];
+  needsAttention: Work[];
+  onTrack: Work[];
+  more: boolean;
+  inspected: number;
+};
+
+export function buildFounderReport(project:string, window:"daily"|"weekly", open:Work[], done:Work[], more:boolean, checked:string): FounderReport {
+  const shipped = [...done].sort((a,b)=>b.updated.localeCompare(a.updated));
+  const slipped = open.filter(w=>w.signals.includes("Past due"));
+  const blocked = open.filter(w=>w.signals.includes("Marked blocked"));
+  const seen = new Set<string>();
+  const needsAttention = [...slipped, ...blocked].filter(w => (seen.has(w.key) ? false : (seen.add(w.key), true)));
+  const onTrack = open.filter(w=>w.signals.length === 0);
+  return {window, checked, project, shipped, slipped, blocked, needsAttention, onTrack, more, inspected: open.length + done.length};
+}
+
 export function recommend(work:Work, graph:Blockers) {
   if (work.signals.length) {
     return "Before relying on this delivery date, ask the owner to confirm what remains and when it can ship.";

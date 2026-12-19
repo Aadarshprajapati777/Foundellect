@@ -6,6 +6,8 @@ import type { Preview, Report, Work } from "../../../src/domain";
 import { Ask } from "./Ask";
 import { Home } from "./Home";
 import { Decisions } from "./Decisions";
+import { FounderReportCard } from "./FounderReport";
+import { MemoryFacts } from "./MemoryFacts";
 import { request } from "./bridge";
 import "./style.css";
 
@@ -102,7 +104,7 @@ function App() {
         <Button type="submit" appearance="primary" isDisabled={locked || !key.trim()}>Review</Button>
       </div>
     </form>}
-    <div role="status">{busy ? "Working…" : notice && <p className="notice">{notice}</p>}</div>
+    <div role="status">{busy ? "Working..." : notice && <p className="notice">{notice}</p>}</div>
     {globalPage && !report && !busy && <Home review={review}/>}
     {report && <>
       <Ask target={report.target} disabled={locked}/>
@@ -120,6 +122,7 @@ function App() {
           <strong>{w.title}</strong>
           {w.signals.length > 0 && <span>{w.signals.join(" / ")}</span>}
         </button>)}
+        <FounderReportCard project={report.target} review={review}/>
       </> : work && <>
         {project && <button className="link" disabled={locked} onClick={()=>review(project)}>View {project} project</button>}
         <section>
@@ -161,6 +164,7 @@ function App() {
         </section> : <Button isDisabled={busy} onClick={()=>run<Preview>("prepare",
           {key:work.key,id:work.id,updated:work.updated,requestId:crypto.randomUUID()},setPreview)}>Preview a follow-up</Button>}
         <Decisions key={work.id} work={work}/>
+        <MemoryFacts issueKey={work.key} issueId={work.id} updated={work.updated}/>
       </>}
     </>}
   </main>;

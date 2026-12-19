@@ -22,7 +22,7 @@ export function Home({review}:{review:(key:string)=>void}) {
   },[offset,reload]);
 
   if (error) return <div className="notice" role="alert">{error} <Button onClick={()=>setReload(n=>n+1)}>Retry</Button></div>;
-  if (!data) return <p role="status">Checking visible Jira projects…</p>;
+  if (!data) return <p role="status">Checking visible Jira projects...</p>;
   const {delivery,projects,next} = data;
   return <div className="home">
     <div className="controls">

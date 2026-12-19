@@ -1,6 +1,6 @@
 import api, { route, type APIResponse } from "@forge/api";
 import { z } from "zod";
-import { assess, issue, issueId, issueKey, projectKey, recommend, type Report } from "../domain";
+import { assess, buildFounderReport, issue, issueId, issueKey, projectKey, recommend, type FounderReport, type Report } from "../domain";
 import { blockers, pullRequests } from "../teamwork-graph/blockers";
 import { projectPage, summarize } from "../overview";
 
@@ -70,4 +70,31 @@ export async function overview(input:unknown) {
   const work = await openWork(page.values.map(p=>p.key),new Date().toISOString().slice(0,10))
     .catch(()=>null);
   return summarize(page,work);
+}
+
+export async function founderReport(input:unknown): Promise<FounderReport> {
+  const {project, window} = z.object({
+    project: projectKey,
+    window: z.enum(["daily","weekly"]).default("weekly")
+  }).parse(input);
+  const checked = new Date().toISOString();
+  const today = checked.slice(0,10);
+  const days = window === "daily" ? "1d" : "7d";
+  const [open, done] = await Promise.all([
+    openWork([project], today),
+    doneWork(project, days, today)
+  ]);
+  return buildFounderReport(project, window, open.work, done.work, open.more || done.more, checked);
+}
+
+async function doneWork(project:string, days:string, today:string) {
+  const key = projectKey.parse(project);
+  const response = await api.asUser().requestJira(route`/rest/api/3/search/jql`, {
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({fields, maxResults:25,
+      jql:`project = "${key}" AND statusCategory = Done AND updated >= -${days} ORDER BY updated DESC`})
+  });
+  const result = z.object({issues:z.array(issue), isLast:z.boolean().optional(),
+    nextPageToken:z.string().optional()}).parse(await read(response));
+  return {work: result.issues.map(item => assess(item,today)), more:Boolean(result.nextPageToken || result.isLast === false)};
 }

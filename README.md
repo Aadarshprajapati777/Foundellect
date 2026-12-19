@@ -1,10 +1,10 @@
-# Foundellect
+# Foundellect (Pathayo direction)
 
-An AI operating partner for startup founders, built on Atlassian Forge.
+An AI project manager for founders, built on Atlassian Forge.
 
-Start with [the specification](SRS.md), [delivery matrix](docs/IMPLEMENTATION_STATUS.md)
-and [platform decisions](docs/decisions/platform.md). The first release gate is
-an installed Jira workflow with permission-filtered evidence and an approved change.
+Founders talk in plain English. Foundellect turns product context and real engineering signals into clear status, risks, next steps, and approval-gated actions. The long-term loop is: meeting/context capture -> memory -> task assignment -> check-ins -> execution tracking -> founder reports.
+
+Start with [the product vision](docs/PRODUCT_VISION.md), [the specification](SRS.md), [delivery matrix](docs/IMPLEMENTATION_STATUS.md), and [platform decisions](docs/decisions/platform.md). The first release gate is an installed Jira workflow with permission-filtered evidence and an approved change.
 
 ## Local development
 

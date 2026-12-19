@@ -24,6 +24,7 @@ def main():
         db.execute("GRANT USAGE ON SCHEMA public TO foundellect_api")
         db.execute("GRANT SELECT, INSERT ON workspace, audit_event, decision_version TO foundellect_api")
         db.execute("GRANT SELECT, INSERT, UPDATE ON approval TO foundellect_api")
+        db.execute("GRANT SELECT, INSERT, UPDATE ON memory_entity, memory_fact, memory_edge TO foundellect_api")
     with psycopg.connect(url.replace("postgres@", "foundellect_api@"), password=password) as db:
         db.execute("SELECT id FROM approval LIMIT 1")
 

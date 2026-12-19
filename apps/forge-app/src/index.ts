@@ -4,15 +4,19 @@ import { z } from "zod";
 import { issueKey, lookup, projectKey } from "./domain";
 import { decide, prepare, StaleReview } from "./resolvers/approval";
 import { Conflict, decisionHistory, saveDecision } from "./resolvers/decisions";
-import { AccessError, inspect, overview } from "./resolvers/jira";
+import { AccessError, founderReport, inspect, overview } from "./resolvers/jira";
+import { memoryFacts, saveMemoryFact } from "./resolvers/memory";
 import { actionIdentity, IdentityError } from "./rovo/context";
 
 const identity = z.object({cloudId:z.uuid(),accountId:z.string().min(1)});
 const resolver = new Resolver();
 const operations = {
   overview,
+  founderReport,
   decisionHistory,
   saveDecision,
+  memoryFacts,
+  saveMemoryFact,
   inspect:(payload:unknown,cloud:string) => inspect(z.object({key:lookup}).parse(payload).key,cloud),
   prepare,
   decide:(payload:unknown,_cloud:string,actor:string) => decide(payload,actor)

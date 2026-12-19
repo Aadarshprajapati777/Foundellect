@@ -32,7 +32,7 @@ const envelope = z.object({
   data: z.record(z.string(), z.unknown()).nullish(),
   errors: z.array(z.unknown()).nullish()
 });
-const limited = "Graph rate limit reached. Try again later.";
+const limited = "Teamwork Graph is temporarily unavailable. Try again shortly.";
 
 function asErrors(value:unknown[]):GraphError[] {
   return value.flatMap(item => item && typeof item === "object" ? [item as GraphError] : []);
@@ -48,8 +48,11 @@ function sanitizeErrors(errors:GraphError[]) {
 
 function classify(status:number|undefined, errors:GraphError[], thrown?:unknown) {
   const text = errors.map(error => String(error.message ?? "")).join(" ").toLowerCase();
+  const codes = errors.map(error => String(error.extensions?.code ?? "").toLowerCase()).join(" ");
   const thrownText = String(thrown instanceof Error ? thrown.message : thrown ?? "").toLowerCase();
-  if (status === 429 || text.includes("rate limit")) return "rate_limit" as const;
+  if (status === 429 || /rate limit|temporarily unavailable|try again/.test(text) || /rate_limit|rate_limited|temporarily_unavailable/.test(codes)) {
+    return "rate_limit" as const;
+  }
   if (status === 401 || status === 403 || /permission|forbidden|unauthori[sz]ed|scope|access denied/.test(text + " " + thrownText)) {
     return "permission" as const;
   }
