@@ -10,7 +10,7 @@ export function questionFor(target:string, question:string) {
   return {
     ...copilot,
     prompt:`Review Jira ${target.includes("-") ? "issue" : "project"} ${target}. ` +
-      `Use project-health-review and cite the Jira and Teamwork Graph evidence. ` +
+      `Use project-health-review. Cite each dependency's exact returned key and source. If the key is absent, cite only its numeric Jira ID. ` +
       `Explain possible launch impact and what remains unknown.\nFounder question: ${trimmed}`
   };
 }

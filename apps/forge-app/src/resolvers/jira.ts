@@ -2,6 +2,7 @@ import api, { route, type APIResponse } from "@forge/api";
 import { z } from "zod";
 import { assess, buildFounderReport, issue, issueId, issueKey, projectKey, recommend, type FounderReport, type Report } from "../domain";
 import { blockers, pullRequests } from "../teamwork-graph/blockers";
+import { issueBlockers } from "../teamwork-graph/links";
 import { projectPage, summarize } from "../overview";
 
 const fields = ["summary", "status", "assignee", "priority", "duedate", "updated"];
@@ -13,11 +14,17 @@ async function read(response: APIResponse) {
   return response.json();
 }
 
-export async function loadIssue(key: string) {
+async function readIssue(key: string, includeLinks: boolean) {
+  const requested = includeLinks ? [...fields,"issuelinks"] : fields;
   const response = await api.asUser().requestJira(
-    route`/rest/api/3/issue/${z.union([issueKey,issueId]).parse(key)}?fields=${fields.join(",")}`
+    route`/rest/api/3/issue/${z.union([issueKey,issueId]).parse(key)}?fields=${requested.join(",")}`
   );
-  return issue.parse(await read(response));
+  const raw = await read(response);
+  return {item:issue.parse(raw), links:raw.fields.issuelinks};
+}
+
+export async function loadIssue(key: string) {
+  return (await readIssue(key,false)).item;
 }
 
 export async function canComment(key: string) {
@@ -31,14 +38,16 @@ export async function inspect(key: string, cloud: string, context: {invocationId
   const checked = new Date().toISOString();
   const today = checked.slice(0,10);
   if (key.includes("-") || /^\d+$/.test(key)) {
-    const item = await loadIssue(key);
+    const {item,links} = await readIssue(key,true);
     const readGraph = (query:string, variables?:{id:string;after?:string|null}) =>
       api.asUser().requestTeamworkGraph(query, variables);
     const graphContext = {invocationId: context.invocationId, operation: context.operation, target: item.key};
     const [graph, changes] = await Promise.all([
-      blockers(readGraph, cloud, item.id, graphContext),
+      issueBlockers(item.id, links, () => blockers(readGraph, cloud, item.id, graphContext)),
       pullRequests(readGraph, cloud, item.id, graphContext)
     ]);
+    console.info(JSON.stringify({source:"teamwork-graph",query:"issueBlockers",target:item.key,
+      evidence:graph.source ?? "Teamwork Graph",resultCount:graph.items.length,warning:Boolean(graph.warning)}));
     const work = assess(item,today);
     return {target:item.key, checked, work:[work], more:false,
       graph, changes, recommendation:recommend(work,graph)};

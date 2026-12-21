@@ -1,21 +1,34 @@
 import { getAppContext } from "@forge/api";
+import { readWorkspace, changeWorkspace, SetupError } from "./resolvers/workspace";
+import { BriefConflict, SharingDenied, readBrief, saveBrief, readChat, sendChat, publishChat } from "./resolvers/brief";
 import Resolver from "@forge/resolver";
 import { z } from "zod";
 import { issueKey, lookup, projectKey } from "./domain";
-import { decide, prepare, StaleReview } from "./resolvers/approval";
+import { approvalHistory, decide, prepare, StaleReview } from "./resolvers/approval";
+import { RemoteError } from "./resolvers/remote";
 import { Conflict, decisionHistory, saveDecision } from "./resolvers/decisions";
 import { AccessError, founderReport, inspect, overview } from "./resolvers/jira";
-import { memoryFacts, saveMemoryFact } from "./resolvers/memory";
+import { memoryFacts, saveMemoryFact, reviewMemory, personalMemory } from "./resolvers/memory";
 import { actionIdentity, IdentityError } from "./rovo/context";
 
 const identity = z.object({cloudId:z.uuid(),accountId:z.string().min(1)});
 const resolver = new Resolver();
 const operations = {
+  approvalHistory,
+  readWorkspace,
+  changeWorkspace,
+  readBrief,
+  saveBrief,
+  readChat,
+  sendChat,
+  publishChat,
   overview,
   founderReport,
   decisionHistory,
   saveDecision,
   memoryFacts,
+  personalMemory,
+  reviewMemory,
   saveMemoryFact,
   inspect:(payload:unknown,cloud:string) => inspect(z.object({key:lookup}).parse(payload).key,cloud),
   prepare,
@@ -28,8 +41,21 @@ for (const [name, run] of Object.entries(operations)) {
     try {
       return {data:await run(payload,who.data.cloudId,who.data.accountId)};
     } catch (error) {
+      if (error instanceof RemoteError) return {error:error.message};
       if (error instanceof StaleReview) return {error:"This issue changed. Review it again before continuing."};
-      if (error instanceof AccessError) return {error:"Check the Jira key and your permissions for this action."};
+      if (error instanceof AccessError) return {error:name==="prepare" || name==="decide"
+        ? "Check your Jira issue access and Add comments permission." : "Check the Jira key and your permissions for this action."};
+      if (name==="approvalHistory") return {error:"Could not read approval events. Check the deployed backend version."};
+      if (error instanceof SharingDenied) return {error:"Sharing requires workspace membership. Check invitations on Founder home."};
+      if (["memoryFacts","saveMemoryFact","reviewMemory","personalMemory"].includes(name)) return {error:"Could not confirm memory. Refresh the issue and check workspace membership."};
+      if (name.endsWith("Workspace")) return {error:error instanceof SetupError ? error.message :
+        error instanceof z.ZodError ? "Check the workspace fields and account ID." :
+        "Could not confirm workspace settings. Check the remote connection and refresh."};
+      if (name.endsWith("Chat")) return {error: error instanceof BriefConflict
+        ? "This conversation changed. Reload before continuing."
+        : "Could not confirm the result. Check your connection and reload before retrying."};
+      if (error instanceof BriefConflict) return {error:"A newer brief was saved. Copy any edits before reloading."};
+      if (name === "saveBrief" || name === "readBrief") return {error:"Could not confirm the brief. Check the backend connection and retry."};
       if (error instanceof Conflict) return {error:"Another version was saved. Reload the history and review it before saving."};
       if (name === "decisionHistory" || name === "saveDecision") {
         return {error:"Could not confirm decision history. Check the remote connection and reload."};

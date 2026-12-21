@@ -1,6 +1,61 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { blockers, pullRequests } from "../src/teamwork-graph/blockers";
+import { issueBlockers } from "../src/teamwork-graph/links";
+
+const type = {inward:"is blocked by", outward:"blocks"};
+const dependency = {id:"42",fields:{summary:"Approval",status:{name:"In review"}}};
+const unexpected = async ():Promise<never> => {throw new Error("Unexpected hierarchy query");};
+
+test("Copilot receives the exact blocker key and source independently of the numeric Jira ID", async()=>{
+  const inwardIssue = {...dependency,id:"10970",key:"PROC-70",fields:{summary:"Monitor",status:{name:"Rejected"}}};
+  const evidence = await issueBlockers("10963",[{type,inwardIssue}],unexpected);
+  assert.deepEqual(evidence.items,[{id:"10970",key:"PROC-70",title:"Monitor",status:"Rejected",source:"Jira issue links"}]);
+  const unknown = await issueBlockers("10963",[{type,inwardIssue:{...inwardIssue,key:"invalid"}}],unexpected);
+  assert.equal(unknown.items[0].key,undefined);
+  assert.equal(unknown.items[0].id,"10970");
+});
+
+test("Jira issue links bypass the unsupported IN filter and respect direction", async()=>{
+  const link = {type,inwardIssue:dependency};
+  const result = await issueBlockers("1",[link,link,
+    {type,outwardIssue:{...dependency,id:"3"}},
+    {type:{inward:"relates to",outward:"relates to"},inwardIssue:{...dependency,id:"4"}},
+    {type:{inward:"blocks",outward:"Blocked by"},outwardIssue:{...dependency,id:"5"}}
+  ],unexpected);
+  assert.equal(result.source,"Jira issue links");
+  assert.deepEqual(result.items.map(i=>i.id),["42","5"]);
+  assert.equal(result.items[0].status,"In review");
+  assert.equal(result.warning,undefined);
+});
+
+test("empty visible links need no Graph call", async()=>{
+  assert.deepEqual(await issueBlockers("1",[],unexpected),{items:[],source:"Jira issue links"});
+});
+
+test("missing links and the live EO-5 Graph error never produce a permission diagnosis", async()=>{
+  const result = await issueBlockers("1",undefined,()=>blockers(async()=>({
+    status:200,ok:true,json:async()=>({data:null,errors:[
+      {message:"An operation is not implemented: In evaluation not implemented yet"},
+      {message:"The field at path '/graphStore/cypherQueryV2' was declared as a non null type"}
+    ]})
+  }),"site","1"));
+  assert.match(result.warning!,/could not evaluate/);
+  assert.doesNotMatch(result.warning!,/permission/i);
+});
+
+test("redacted Jira links retain visible blockers if Graph fails", async()=>{
+  const result = await issueBlockers("1",[{type,inwardIssue:dependency},{type,inwardIssue:{id:"9"}}],
+    async()=>({items:[],warning:"Graph unavailable"}));
+  assert.deepEqual(result.items.map(i=>i.id),["42"]);
+  assert.match(result.warning!,/Some Jira links/);
+});
+
+test("a broken or foreign edge cannot hide valid Graph evidence", async()=>{
+  const result = await blockers(async()=>page(["ari:cloud:jira:other:issue/4",prefix+"2",prefix+"2"]),"site","1");
+  assert.deepEqual(result.items.map(i=>i.id),["2"]);
+  assert.match(result.warning!,/invalid/);
+});
 
 const prefix = "ari:cloud:jira:site:issue/";
 function page(ids:string[], cursor:string|null = null) {
@@ -83,6 +138,18 @@ test("network failures are reported as connection failures", async()=>{
   const result = await pullRequests(async()=>{ throw new Error("ETIMEDOUT network"); },"site","1");
   assert.deepEqual(result.items,[]);
   assert.match(result.warning ?? "",/connection failed/i);
+});
+
+test("linked pull requests use the Jira issue ARI and preserve the external ID and title", async()=>{
+  const node = {id:"external-pr-17",title:"Update project report"};
+  const result = await pullRequests(async(query,vars)=>{
+    assert.match(query,/jiraWorkItemLinkedExternalPullRequests/);
+    assert.deepEqual(vars,{id:"ari:cloud:jira:site:issue/17129"});
+    return {status:200,ok:true,json:async()=>({data:{
+      jiraWorkItemLinkedExternalPullRequests:{edges:[{node}],pageInfo:{hasNextPage:false}}
+    }})};
+  },"site","17129");
+  assert.deepEqual(result,{items:[node]});
 });
 
 test("missing linked code changes returns an empty successful result", async()=>{

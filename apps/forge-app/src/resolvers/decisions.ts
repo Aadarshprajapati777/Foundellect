@@ -1,4 +1,4 @@
-import { invokeRemote } from "@forge/api";
+import { invokeRemote } from "./remote";
 import { z } from "zod";
 import { issueId, issueKey, matchesReview } from "../domain";
 import { StaleReview } from "./approval";

@@ -1,4 +1,5 @@
-import api, { invokeRemote, route } from "@forge/api";
+import api, { route } from "@forge/api";
+import {invokeRemote} from "./remote";
 import { z } from "zod";
 import { commentId, confirmedComment } from "../comment";
 import { followUp, issueId, issueKey, matchesReview } from "../domain";
@@ -21,6 +22,16 @@ async function remote(path: string, body: unknown, requestId: string) {
 }
 
 export class StaleReview extends Error {}
+
+export async function approvalHistory(input:unknown) {
+  const {id} = z.object({id:issueId}).parse(input);
+  const item = await loadIssue(id);
+  if (item.id !== id) throw new StaleReview();
+  const res = await invokeRemote("foundellect",{path:"/api/v1/approvals/history?issue_id="+id,method:"GET"});
+  if (!res.ok) throw new Error("Approval history unavailable");
+  return z.array(z.object({approval_id:z.uuid(), action:z.string(),
+    occurred_at:z.iso.datetime({offset:true}),comment_id:commentId.nullable()})).max(30).parse(await res.json());
+}
 
 export async function prepare(input: unknown) {
   const review = z.object({key:issueKey,id:issueId,updated:z.string().min(1),requestId:z.uuid()}).parse(input);

@@ -36,7 +36,9 @@ export type Evidence<T> = {
   items: T[];
   warning?: string;
 };
-export type Blockers = Evidence<{ id: string; title: string; status?: string }>;
+export type Blockers = Evidence<{ id: string; key?: string; title: string; status?: string; source?: "Jira issue links" | "Teamwork Graph" }> & {
+  source?: "Jira issue links" | "Teamwork Graph and Jira issue links";
+};
 export type PullRequests = Evidence<{ id: string; title: string }>;
 export type Report = {
   target: string; checked: string; work: Work[]; more: boolean;
@@ -73,6 +75,7 @@ export function recommend(work:Work, graph:Blockers) {
   if (graph.items.length) {
     return "Check whether the linked work still needs to finish first. A blocking link can remain after work is done.";
   }
+  if (graph.warning) return "The dependency check is incomplete. Confirm blockers with the owner before relying on the delivery date.";
   return "No overdue date or Blocked status found. Confirm any dependencies that are not recorded in Jira.";
 }
 export type Preview = { id: string; issue: string; updated: string; issue_id: string; comment: string };
