@@ -1,8 +1,8 @@
 import { invokeRemote } from "./remote";
 import { z } from "zod";
 import { issueId, issueKey, matchesReview } from "../domain";
-import { StaleReview } from "./approval";
-import { AccessError, loadIssue } from "./jira";
+import { eventsForVisibleIssue, StaleReview } from "./approval";
+import { AccessError, loadIssue, overview } from "./jira";
 
 const base = "/api/v1/memory";
 const fact = z.object({
@@ -27,7 +27,7 @@ const fact = z.object({
   related_via:z.array(z.string()).optional(),
   score: z.number().nullable().optional()
 });
-export type MemoryFact = z.infer<typeof fact>;
+export type MemoryFact = z.infer<typeof fact> & {createdIssue?:string;checkExecution?:boolean};
 const ingestResult = z.object({
   items: z.array(fact),
   inserted: z.number(),
@@ -45,7 +45,15 @@ export async function memoryFacts(input: unknown) {
   if (!response.ok) throw new Error("Memory unavailable");
   const items = z.array(fact).max(50).parse(await response.json());
   if (items.some(i => i.entity_type !== "jira_issue" || i.entity_key !== item.key || i.source_ref?.issueId !== item.id)) throw new AccessError();
-  return items;
+  if (!items.length) return items;
+  const events = await eventsForVisibleIssue(item).catch(()=>[]);
+  return items.map(f=>{
+    const claim = events.find(e=>e.fact_id===f.id &&
+      ["succeeded","uncertain","executing","failed"].includes(e.action));
+    if (claim?.action==="succeeded" && claim.created_issue) return {...f,createdIssue:claim.created_issue};
+    if (claim?.action==="uncertain" || claim?.action==="executing") return {...f,checkExecution:true};
+    return f;
+  });
 }
 
 export async function saveMemoryFact(input: unknown) {
@@ -96,6 +104,16 @@ const candidate = z.object({
 });
 const preview = z.object({id:z.uuid(),mode:z.string(),state:z.string(),expires_at:z.string(),candidates:z.array(candidate)});
 export type Preview = z.infer<typeof preview>;
+export async function reviewQueue(input:unknown) {
+  const page = await overview(input);
+  if (page.projects.length && !page.delivery) throw new Error("Cannot verify Jira access");
+  if (!page.work.length) return [];
+  const response = await invokeRemote("foundellect",{path:base+"/review-counts",method:"GET"});
+  if (!response.ok) throw new Error("Review queue unavailable");
+  const rows = z.array(z.object({issue:issueKey,issue_id:issueId,pending:z.number().int().positive()}))
+    .max(500).parse(await response.json());
+  return rows.filter(row=>page.work.some(w=>w.key===row.issue && w.id===row.issue_id));
+}
 const context = {key:issueKey,id:issueId,updated:z.string().min(1)};
 export async function personalMemory(input:unknown) {
   const cmd = z.discriminatedUnion("action",[

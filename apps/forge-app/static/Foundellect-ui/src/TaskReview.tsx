@@ -13,6 +13,8 @@ export function TaskReview({context,fact,review}:Props) {
   const [editing,setEditing] = useState(false);
   const [summary,setSummary] = useState(fact.value.replace(/\s+/g," ").slice(0,240));
   const [criteria,setCriteria] = useState("");
+  const [assignment,setAssignment] = useState("default");
+  const [due,setDue] = useState("");
   const [plan,setPlan] = useState<TaskPreview>();
   const [child,setChild] = useState("");
   const [notice,setNotice] = useState("");
@@ -36,7 +38,7 @@ export function TaskReview({context,fact,review}:Props) {
       if (action==="preview") {
         const result = await request<TaskPreview>("prepareTask",{
           issue:context.key,issue_id:context.id,updated:context.updated,fact_id:fact.id,
-          summary,criteria,requestId:crypto.randomUUID()
+          summary,criteria,assignment,...(due ? {due} : {}),requestId:crypto.randomUUID()
         });
         if ("error" in result) return setNotice(result.error);
         setPlan(result.data);
@@ -58,7 +60,8 @@ export function TaskReview({context,fact,review}:Props) {
         setNotice("This preview expired. Review the parent again.");
       } else setNotice("Creation unconfirmed. Check Jira before taking another action.");
     } catch {
-      setNotice("Connection lost. Check Jira and approval history before continuing.");
+      setNotice(action==="draft" ? "Draft unavailable. Enter a title and criteria manually." :
+        "Connection lost. Check Jira and approval history before continuing.");
     } finally {
       sending.current = false;setBusy(false);
     }
@@ -71,7 +74,8 @@ export function TaskReview({context,fact,review}:Props) {
       <div className="eyebrow">{plan.issue} / {plan.type_name}</div>
       <h4>{plan.summary}</h4>
       <p>{plan.criteria}</p>
-      <p>Creates one child as you. Jira sets the default assignee and visibility. Only the title and description are copied. Review expires in 10 minutes.</p>
+      <strong>Owner: {plan.ownerLabel} &middot; {plan.due ? `Due ${plan.due}` : "No date requested"}</strong>
+      <p>Creates one child as you with Jira visibility rules. Review expires in 10 minutes.</p>
       <div className="controls">
         <Button appearance="primary" isDisabled={busy} onClick={()=>submit("approve")}>Approve and create</Button>
         <Button isDisabled={busy} onClick={()=>submit("reject")}>Discard</Button>
@@ -84,6 +88,13 @@ export function TaskReview({context,fact,review}:Props) {
       <label>Task title<input required maxLength={240} disabled={busy} value={summary} onChange={e=>setSummary(e.target.value)}/></label>
       <label>Description and acceptance criteria<input required maxLength={1000} disabled={busy} value={criteria}
         placeholder="What must be true to call this done?" onChange={e=>setCriteria(e.target.value)}/></label>
+      <div className="controls">
+        <label>Assign to<select disabled={busy} value={assignment} onChange={e=>setAssignment(e.target.value)}>
+          <option value="default">Jira default</option><option value="self">Me</option>
+          <option value="parent">Parent issue owner</option>
+        </select></label>
+        <label>Due date (optional)<input type="date" disabled={busy} value={due} onChange={e=>setDue(e.target.value)}/></label>
+      </div>
       <div className="controls">
         <Button type="submit" isDisabled={busy || !summary.trim() || !criteria.trim()}>Preview subtask</Button>
         <Button type="button" isDisabled={busy} onClick={()=>{setEditing(false);setNotice("");}}>Cancel</Button>

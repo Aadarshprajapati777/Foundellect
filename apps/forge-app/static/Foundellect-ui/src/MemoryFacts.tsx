@@ -5,7 +5,7 @@ import type {MemoryFact as Fact} from "../../../src/resolvers/memory";
 import {MemoryReview} from "./MemoryReview";
 import {TaskReview} from "./TaskReview";
 
-export function MemoryFacts({issueKey,issueId,updated,review,capture=false}:{issueKey:string;issueId:string;updated:string;review:(key:string)=>void;capture?:boolean}) {
+export function MemoryFacts({issueKey,issueId,updated,review,capture=false,resume=false}:{issueKey:string;issueId:string;updated:string;review:(key:string)=>void;capture?:boolean;resume?:boolean}) {
   const context = {key:issueKey,id:issueId,updated};
   const [items,setItems] = useState<Fact[]>([]);
   const [history,setHistory] = useState(false);
@@ -67,7 +67,7 @@ export function MemoryFacts({issueKey,issueId,updated,review,capture=false}:{iss
   return <section>
     <h3>{capture ? "Meeting notes for "+issueKey : "Issue memory"}</h3>
     <p>Review a meeting or customer request, share the relevant quotes, then plan a Jira subtask from a saved fact.</p>
-    <MemoryReview context={context} refresh={refresh} items={items} capture={capture}/>
+    <MemoryReview context={context} refresh={refresh} items={items} capture={capture} resume={resume}/>
     <p>Search up to 1,000 recent records. The first 50 matches are shown.</p>
     <form className="controls" onSubmit={e=>{e.preventDefault();void load();}}>
       <input aria-label="Search memory" placeholder="Decision, owner or deadline" maxLength={500} value={query}
@@ -85,7 +85,9 @@ export function MemoryFacts({issueKey,issueId,updated,review,capture=false}:{iss
       <small>{f.source_type} · {f.source_id} {f.supersedes && " · Revised"}
         {f.source_ref?.start != null && " · Characters "+f.source_ref.start+"–"+f.source_ref.end}
         {f.owner && " · "+f.owner} {f.source_ref?.due && " · Due "+f.source_ref.due}</small>
-      {f.status==="active" && <TaskReview context={context} fact={f} review={review}/>}
+      {f.createdIssue ? <button className="link" onClick={()=>review(f.createdIssue!)}>Track your Jira subtask {f.createdIssue} &rarr;</button>
+        : f.checkExecution ? <p role="status">Creation not confirmed. Check Jira and approval history before continuing.</p>
+        : f.status==="active" && <TaskReview context={context} fact={f} review={review}/>}
       {f.mine && f.status==="active" && f.predicate==="note" && <button className="link" disabled={!!value || busy || !!removing}
         onClick={()=>{setEdit(f);setValue(f.value);}}>Revise note</button>}
       {f.mine && (removing===f.id ? <div className="notice">

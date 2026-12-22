@@ -1,11 +1,11 @@
 import api, { route, type APIResponse } from "@forge/api";
 import { z } from "zod";
-import { assess, buildFounderReport, childWork, issue, issueId, issueKey, projectKey, recommend, type FounderReport, type Report } from "../domain";
+import { assess, buildFounderReport, childWork, deliveryBrief, issue, issueId, issueKey, projectKey, recommend, type FounderReport, type Report } from "../domain";
 import { blockers, pullRequests } from "../teamwork-graph/blockers";
-import { issueBlockers } from "../teamwork-graph/links";
+import { issueBlockers, withDependencies } from "../teamwork-graph/links";
 import { projectPage, summarize } from "../overview";
 
-const fields = ["summary", "status", "assignee", "priority", "duedate", "updated"];
+const fields = ["summary", "status", "assignee", "priority", "duedate", "updated", "issuetype"];
 export class AccessError extends Error {}
 
 async function read(response: APIResponse) {
@@ -49,23 +49,24 @@ export async function inspect(key: string, cloud: string, context: {invocationId
     ]);
     console.info(JSON.stringify({source:"teamwork-graph",query:"issueBlockers",target:item.key,
       evidence:graph.source ?? "Teamwork Graph",resultCount:graph.items.length,warning:Boolean(graph.warning)}));
-    const work = assess(item,today);
+    const work = withDependencies(assess(item,today),links);
     return {target:item.key, checked, work:[work], more:false,
       graph, changes, children, recommendation:recommend(work,graph)};
   }
-  return {target:key,checked,...await openWork([key],today)};
+  const open = await openWork([key],today);
+  return {target:key,checked,...open,brief:deliveryBrief(open.work,open.more)};
 }
 
 async function openWork(keys:string[],today:string) {
   const projects = keys.map(key=>`"${projectKey.parse(key)}"`).join(",");
   const response = await api.asUser().requestJira(route`/rest/api/3/search/jql`, {
     method:"POST", headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({fields, maxResults:50,
+    body:JSON.stringify({fields:[...fields,"issuelinks"], maxResults:50,
       jql:`project IN (${projects}) AND statusCategory != Done ORDER BY duedate ASC, key ASC`})
   });
   const result = z.object({issues:z.array(issue), isLast:z.boolean().optional(),
     nextPageToken:z.string().optional()}).parse(await read(response));
-  const work = result.issues.map(item => assess(item,today))
+  const work = result.issues.map(item => withDependencies(assess(item,today),item.fields.issuelinks))
     .sort((a,b) => b.signals.length - a.signals.length);
   return {work, more:Boolean(result.nextPageToken || result.isLast === false)};
 }
@@ -102,7 +103,7 @@ async function doneWork(project:string, days:string, today:string) {
   const response = await api.asUser().requestJira(route`/rest/api/3/search/jql`, {
     method:"POST", headers:{"Content-Type":"application/json"},
     body:JSON.stringify({fields, maxResults:25,
-      jql:`project = "${key}" AND statusCategory = Done AND updated >= -${days} ORDER BY updated DESC`})
+      jql:`project = "${key}" AND statusCategory = Done AND statusCategoryChangedDate >= -${days} ORDER BY statusCategoryChangedDate DESC`})
   });
   const result = z.object({issues:z.array(issue), isLast:z.boolean().optional(),
     nextPageToken:z.string().optional()}).parse(await read(response));

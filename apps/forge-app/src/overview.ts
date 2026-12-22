@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { projectKey, type Work } from "./domain";
+import { deliveryBrief, isBlocked, projectKey, type Work } from "./domain";
 
 export const projectPage = z.object({
   startAt:z.number().int().nonnegative(),
@@ -14,13 +14,14 @@ export function summarize(page:z.infer<typeof projectPage>, result:{work:Work[];
     checked:new Date().toISOString(),
     projects:page.values,
     work:result?.work ?? [],
+    brief:result && deliveryBrief(result.work,result.more),
     next,
     delivery:result && {
       inspected:result.work.length,
       more:result.more,
       risks,
       overdue:risks.filter(item=>item.signals.includes("Past due")).length,
-      blocked:risks.filter(item=>item.signals.includes("Marked blocked")).length
+      blocked:risks.filter(isBlocked).length
     }
   };
 }

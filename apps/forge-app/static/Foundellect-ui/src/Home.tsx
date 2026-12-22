@@ -6,6 +6,7 @@ import { Ask } from "./Ask";
 import { Brief } from "./Brief";
 import { FounderReportCard } from "./FounderReport";
 import { MemoryFacts } from "./MemoryFacts";
+import { ReviewQueue } from "./ReviewQueue";
 import { Workspace } from "./Workspace";
 import { request } from "./bridge";
 
@@ -13,7 +14,7 @@ const views = {
   Dashboard:["Execution overview","M3 3h7v8H3z M14 3h7v5h-7z M3 15h7v6H3z M14 12h7v9h-7z"],
   Meetings:["Meeting capture","M3 6h12v12H3z M15 10l6-4v12l-6-4z"],
   Tasks:["Open tasks","M8 3h8v4H8z M8 5H4v16h16V5h-4 M8 13l3 3 5-6"],
-  Approvals:["Approval history","M12 2l8 3v7q0 6-8 10-8-4-8-10V5z M8 12l3 3 5-6"],
+  Approvals:["Approvals & reviews","M12 2l8 3v7q0 6-8 10-8-4-8-10V5z M8 12l3 3 5-6"],
   Team:["Team workload","M15 21v-2a6 5 0 0 0-12 0v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M17 4q6 3 0 7 M18 15q4 1 4 6"],
   Reports:["Delivery reports","M4 20V9 M12 20V3 M20 20v-7"],
   "AI PM":["AI project manager","M10 3Q10 12 2 12Q10 12 10 21Q10 12 18 12Q10 12 10 3Z M19 2v6 M16 5h6"],
@@ -49,6 +50,7 @@ export function Home({review,busy,notice}:Props) {
   const [error,setError] = useState("");
   const [query,setQuery] = useState("");
   const [issue,setIssue] = useState("");
+  const [resume,setResume] = useState(false);
   const [project,setProject] = useState("");
   const [search,setSearch] = useState("");
   const offset = pages.at(-1)!;
@@ -76,13 +78,14 @@ export function Home({review,busy,notice}:Props) {
   }
   const filtered = work.filter(w=>[w.title,w.key,w.owner,w.status].join(" ").toLowerCase().includes(search.trim().toLowerCase()) &&
     (filter==="All" || (filter==="Needs attention" && w.signals.length) || (filter==="No owner" && !w.owner)
+      || (filter==="Blocked" && w.signals.includes("Open dependency"))
       || w.signals.includes(filter==="Blocked" ? "Marked blocked" : filter)));
   const stats:[string,number,Filter][] = [
     ["Open tasks",work.length,"All"],["Past due",delivery?.overdue ?? 0,"Past due"],
     ["Blocked",delivery?.blocked ?? 0,"Blocked"],["No owner shown",work.filter(w=>!w.owner).length,"No owner"]
   ];
   function navigate(next:Tab,f:Filter="All") {
-    setFilter(f);setSearch("");setTab(next);
+    setResume(false);setFilter(f);setSearch("");setTab(next);
   }
   function open(key:string) { if (!busy) review(key); }
   const projectPicker = scope && <select aria-label="Jira project" value={scope} onChange={e=>setProject(e.target.value)}>
@@ -128,6 +131,13 @@ export function Home({review,busy,notice}:Props) {
             <button key={name} onClick={()=>navigate("Tasks",f)}>
               <span>{name}</span><strong className={count && (f==="Past due" || f==="Blocked") ? "warn":""}>{count}</strong>
             </button>)}</div>}
+          {data.brief && <section className="pmStrip">
+            <Icon name="AI PM"/>
+            <div><div className="eyebrow">Next action</div><strong>{data.brief.next}</strong>
+              <small>{data.brief.attention} with delivery risks &middot; {data.brief.unowned} without a visible owner
+                {data.brief.partial && " · Partial work or dependency coverage"}</small></div>
+            {data.brief.focus && <button className="mint" disabled={busy} onClick={()=>open(data.brief!.focus!)}>Review {data.brief.focus} &rarr;</button>}
+          </section>}
           <div className="split">
             {delivery && <section className="panel">
               <div className="panelTitle"><h2>Needs attention</h2><button className="link" onClick={()=>navigate("Tasks","Needs attention")}>View all &rarr;</button></div>
@@ -160,16 +170,19 @@ export function Home({review,busy,notice}:Props) {
             <WorkList items={items} review={open}/></section>)}
         </>}
         {needsIssue && data && <>
+          {tab==="Approvals" && delivery && <ReviewQueue work={work} offset={offset} resume={id=>{
+            setIssue(id);setResume(true);setTab("Meetings");
+          }}/>}
           <p>{tab==="Meetings" ? "Paste an authorized transcript to extract decisions, commitments and risks. No bot will join the call." :
             tab==="Approvals" ? "Review your comment and subtask approvals for a Jira issue." : "Find decisions and commitments attached to a Jira issue."}</p>
           <label>Choose the Jira issue for this work
-            <select className="issuePick" value={selected?.id ?? ""} onChange={e=>setIssue(e.target.value)}>
+            <select className="issuePick" value={selected?.id ?? ""} onChange={e=>{setResume(false);setIssue(e.target.value);}}>
               <option value="">Select an open task...</option>
               {work.map(w=><option key={w.id} value={w.id}>{w.key} / {w.title}</option>)}
             </select></label>
           {!work.length && <p>Use the key field above to review another issue directly.</p>}
           {selected && (tab==="Approvals" ? <ApprovalHistory key={selected.id} id={selected.id} review={open} expanded/> :
-            <MemoryFacts key={selected.id+tab} capture={tab==="Meetings"} issueKey={selected.key} issueId={selected.id} updated={selected.updated} review={open}/>)}
+            <MemoryFacts key={selected.id+tab} capture={tab==="Meetings"} resume={resume} issueKey={selected.key} issueId={selected.id} updated={selected.updated} review={open}/>)}
         </>}
         {tab==="Reports" && scope && <>{projectPicker}<FounderReportCard key={scope} project={scope} review={open}/></>}
         {tab==="AI PM" && <>

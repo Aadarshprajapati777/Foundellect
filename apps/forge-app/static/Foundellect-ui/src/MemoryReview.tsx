@@ -1,9 +1,9 @@
-import {useState} from "react";
+import {useEffect,useState} from "react";
 import Button from "@atlaskit/button/new";
 import type {Preview,MemoryFact} from "../../../src/resolvers/memory";
 import {request} from "./bridge";
 
-export function MemoryReview({context,refresh,items,capture}:{context:{key:string;id:string;updated:string};refresh:()=>void;items:MemoryFact[];capture:boolean}) {
+export function MemoryReview({context,refresh,items,capture,resume=false}:{context:{key:string;id:string;updated:string};refresh:()=>void;items:MemoryFact[];capture:boolean;resume?:boolean}) {
   const [replace,setReplace] = useState<Record<string,string>>({});
   const [text,setText] = useState("");
   const [source,setSource] = useState("meeting");
@@ -14,6 +14,7 @@ export function MemoryReview({context,refresh,items,capture}:{context:{key:strin
   const [busy,setBusy] = useState(false);
   const [notice,setNotice] = useState("");
   const current = pending[0];
+  useEffect(()=>{if(resume) void run("list");},[resume]);
   async function run(action:string, discard=false) {
     setBusy(true);
     setNotice("");

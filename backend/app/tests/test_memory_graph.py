@@ -361,10 +361,15 @@ def test_review_replaces_only_selected_launch_claim(signed, database):
         return base+"/reviews/"+response.json()["id"]
 
     first = preview("We decided to launch Friday. We chose Stripe. Hasan will test.", "meeting-1")
+    counts = base+"/review-counts"
+    assert client.get(counts, headers=h).json() == [{"issue":"P-1","issue_id":"42","pending":1}]
+    assert client.get(counts, headers=signed("other")).json() == []
+    assert client.get(counts, headers=signed(cloud=str(uuid4()))).json() == []
     approve = dict(issue="P-1", confirmed=True, selected=[0,1,2])
     assert client.post(first, headers=h, json=approve).status_code == 409
     approve["issue_id"] = "42"
     assert client.post(first, headers=h, json=approve).status_code == 200
+    assert client.get(counts, headers=h).json() == []
     listing = base+"/facts?entity_key=P-1&issue_id=42"
     old = next(f for f in client.get(listing, headers=h).json() if "Friday" in f["value"])
     second = preview("We decided to launch Monday.", "meeting-2")

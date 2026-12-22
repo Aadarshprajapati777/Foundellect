@@ -120,7 +120,8 @@ function App() {
         <section>
           <div className="eyebrow">{report.target} / Open work</div>
           <h2>{report.work.filter(w=>w.signals.length).length} of {report.work.length} need attention</h2>
-          <p>Checks past due dates (UTC) and the Blocked status. Open an issue to see what it depends on.</p>
+          <p>Checks past due dates (UTC), Blocked status and visible open Jira dependencies.</p>
+          {report.brief && <p>{report.brief.next} {report.brief.partial && "Coverage is partial."}</p>}
           {report.more && <strong>Limited to the first page of visible work.</strong>}
           {!work && <p>No open work visible. Check your project access.</p>}
         </section>
@@ -158,6 +159,7 @@ function App() {
         {report.graph.items.map(item => <p key={item.id}>
             <button className="link" disabled={locked} onClick={()=>review(item.id)}>{item.key && item.key+" · "}{item.title}</button>
           {" "}&middot; {item.status ?? "Status unknown"} (Jira ID {item.id})
+          {item.open===true ? " · Open dependency" : item.open===false ? " · Done category" : " · Verify impact"}
         </p>)}
         {report.changes && <details>
           <summary>Related code changes ({report.changes.items.length} visible)</summary>

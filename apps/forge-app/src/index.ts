@@ -9,7 +9,7 @@ import { RemoteError } from "./resolvers/remote";
 import { decideTask, draftTask, prepareTask, TaskError } from "./resolvers/tasks";
 import { Conflict, decisionHistory, saveDecision } from "./resolvers/decisions";
 import { AccessError, founderReport, inspect, overview } from "./resolvers/jira";
-import { memoryFacts, saveMemoryFact, reviewMemory, personalMemory } from "./resolvers/memory";
+import { memoryFacts, saveMemoryFact, reviewMemory, reviewQueue, personalMemory } from "./resolvers/memory";
 import { actionIdentity, IdentityError } from "./rovo/context";
 
 const identity = z.object({cloudId:z.uuid(),accountId:z.string().min(1)});
@@ -30,6 +30,7 @@ const operations = {
   memoryFacts,
   personalMemory,
   reviewMemory,
+  reviewQueue,
   saveMemoryFact,
   inspect:(payload:unknown,cloud:string) => inspect(z.object({key:lookup}).parse(payload).key,cloud),
   prepare,
@@ -52,6 +53,7 @@ for (const [name, run] of Object.entries(operations)) {
       if (name.endsWith("Task") && !(error instanceof StaleReview || error instanceof RemoteError))
         return {error:"Could not confirm this task. Check Jira and approval history for existing work before continuing."};
       if (error instanceof RemoteError) return {error:error.message};
+      if (name==="reviewQueue") return {error:"Could not load your private reviews. Check Jira access and workspace membership."};
       if (error instanceof StaleReview) return {error:"This issue changed. Review it again before continuing."};
       if (error instanceof AccessError) return {error:name==="prepare" || name==="decide"
         ? "Check your Jira issue access and Add comments permission." : "Check the Jira key and your permissions for this action."};

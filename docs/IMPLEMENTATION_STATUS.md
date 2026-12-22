@@ -64,6 +64,15 @@ Tests belong in backend/app/tests or apps/forge-app/tests, plus installed-site a
 
 ## Development deployment and installation
 
+**2026-12-22, 08:56:56 UTC:** Development 2.3.0 (`fb9f92d`) deployed,
+installation up to date. Signed-in screenshot shows four open tasks,
+one overdue, and four with no owner shown. The API was subsequently
+rebuilt; greeting verified in the running container and unsigned review
+queue returned 401. Pending development release: visible dependency
+triage, private meeting review queue, subtask owner/date preview and
+readback. No live Jira task write, Rovo execution, visible Graph PR or
+MCP OAuth result confirmed on this site. No public installation link yet.
+
 **2026-12-22, 08:41:35 UTC:** Development 2.2.0 (`d30c6e0`) installed,
 scopes unchanged. User screenshot confirms the signed-in global page
 rendered a founder conversation, one project and four open tasks.

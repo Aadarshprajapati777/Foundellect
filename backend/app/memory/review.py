@@ -192,6 +192,21 @@ def extract(payload: Draft, tx: Transaction, idempotency_key: Annotated[UUID, He
     return preview(row)
 
 
+@router.get("/review-counts")
+def review_counts(tx: Transaction):
+    require_member(tx)
+    db, workspace, actor, _ = tx
+    return db.execute("""
+        SELECT issue, candidates->0->'fact'->'source_ref'->>'issueId' AS issue_id,
+               count(*) AS pending
+        FROM memory_review
+        WHERE workspace_id=%s AND actor=%s AND state='pending' AND expires_at>clock_timestamp()
+          AND candidates->0->'fact'->>'entity_type'='jira_issue'
+          AND candidates->0->'fact'->'source_ref'->>'issueId' IS NOT NULL
+        GROUP BY 1,2 ORDER BY min(created_at), issue LIMIT 500
+    """, (workspace, actor)).fetchall()
+
+
 @router.get("/reviews")
 def pending(tx: Transaction, issue: str, issue_id: str | None = None, preferred: UUID | None = None):
     require_member(tx)

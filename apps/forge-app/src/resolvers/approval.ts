@@ -27,6 +27,10 @@ export async function approvalHistory(input:unknown) {
   const {id} = z.object({id:issueId}).parse(input);
   const item = await loadIssue(id);
   if (item.id !== id) throw new StaleReview();
+  return eventsForVisibleIssue(item);
+}
+
+export async function eventsForVisibleIssue({id}:Awaited<ReturnType<typeof loadIssue>>) {
   const res = await invokeRemote("foundellect",{path:"/api/v1/approvals/history?issue_id="+id,method:"GET"});
   if (!res.ok) throw new Error("Approval history unavailable");
   return z.array(z.object({approval_id:z.uuid(), action:z.string(),
