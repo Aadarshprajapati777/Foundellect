@@ -1,0 +1,71 @@
+import api, { route } from "@forge/api";
+import { z } from "zod";
+import { issueId } from "../domain";
+import { confirmedTask, created, draft, preview, taskFields, taskProposal } from "../task";
+import { approvalRequest, StaleReview } from "./approval";
+import { AccessError, loadIssue } from "./jira";
+
+export class TaskError extends Error {}
+
+async function checkParent(plan:z.infer<typeof draft>) {
+  const item = await loadIssue(plan.issue);
+  if (item.id!==plan.issue_id || item.key!==plan.issue || item.fields.updated!==plan.updated)
+    throw new StaleReview();
+  const project = item.key.split("-")[0];
+  const permissions = await api.asUser().requestJira(
+    route`/rest/api/3/mypermissions?projectKey=${project}&permissions=CREATE_ISSUES`);
+  if (!permissions.ok || !(await permissions.json()).permissions?.CREATE_ISSUES?.havePermission)
+    throw new AccessError();
+  const meta = await api.asUser().requestJira(
+    route`/rest/api/3/issue/createmeta/${project}/issuetypes?maxResults=100`);
+  if (!meta.ok) throw new AccessError();
+  const body = await meta.json();
+  const types = z.array(z.object({id:issueId,name:z.string(),subtask:z.boolean()}))
+    .parse(body.issueTypes ?? body.values);
+  const type = types.find(t=>t.subtask);
+  if (!type) throw new TaskError("No subtask type is available in this project.");
+  return {type_id:type.id,type_name:type.name};
+}
+
+export async function prepareTask(input:unknown) {
+  const {requestId,...data} = draft.extend({requestId:z.uuid()}).parse(input);
+  const plan = {...data,...await checkParent(data)};
+  const result = await approvalRequest("",taskProposal(plan),requestId);
+  if (result.status!=="pending") throw new StaleReview();
+  return {...plan,id:result.id};
+}
+
+export async function decideTask(input:unknown,actor:string) {
+  const {action,...plan} = preview.extend({action:z.enum(["approve","reject"])}).parse(input);
+  const change = (action:string,created_issue?:string) => approvalRequest(`/${plan.id}`,
+    {action,proposal:taskProposal(plan),created_issue},plan.id);
+  if (action==="reject") return change(action);
+  const type = await checkParent(plan);
+  if (type.type_id!==plan.type_id || type.type_name!==plan.type_name) throw new StaleReview();
+  const claim = await change(action);
+  if (claim.id!==plan.id || claim.status!=="executing") return {status:"expired"};
+  let status = "uncertain";
+  let key:string|undefined;
+  try {
+    const response = await api.asUser().requestJira(route`/rest/api/3/issue`,{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({fields:taskFields(plan)})
+    });
+    if (response.status===201) {
+      const child = created.parse(await response.json());
+      key = child.key;
+      const check = await api.asUser().requestJira(
+        route`/rest/api/3/issue/${child.id}?fields=summary,description,issuetype,parent,creator`);
+      if (check.ok && confirmedTask(await check.json(),child,plan,actor)) status="succeeded";
+    } else if ([400,401,403,404,413,422].includes(response.status)) status="failed";
+  } catch {
+    status="uncertain";
+  }
+  try {
+    const result = await change(status,key);
+    if (result.id===plan.id && result.status===status && result.created_issue===(key ?? null)) return result;
+  } catch {
+    // Never repeat a Jira write when recording its receipt fails.
+  }
+  return {status:"uncertain"};
+}

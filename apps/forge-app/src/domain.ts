@@ -40,8 +40,19 @@ export type Blockers = Evidence<{ id: string; key?: string; title: string; statu
   source?: "Jira issue links" | "Teamwork Graph and Jira issue links";
 };
 export type PullRequests = Evidence<{ id: string; title: string }>;
+export const childWork = z.object({
+  id:issueId,key:issueKey,fields:z.object({
+    summary:z.string(),status:z.object({name:z.string(),statusCategory:z.object({key:z.string()})})
+  })
+}).transform(({id,key,fields})=>({id,key,title:fields.summary,status:fields.status.name,
+  done:fields.status.statusCategory.key==="done"}));
+export type TaskPreview = {
+  issue:string;issue_id:string;updated:string;fact_id:string;summary:string;criteria:string;
+  id:string;type_id:string;type_name:string;
+};
 export type Report = {
   target: string; checked: string; work: Work[]; more: boolean;
+  children?:z.infer<typeof childWork>[];
   graph?: Blockers; changes?: PullRequests; recommendation?: string
 };
 

@@ -62,3 +62,7 @@ blockquote {margin:16px 0; border-left:3px solid var(--line); padding-left:16px}
 .memoryReview label {display:block; margin:10px 0; overflow-wrap:anywhere}
 .memoryReview input[type=checkbox], .memoryHistory input {min-width:0; width:auto}
 .memoryReview select {font:inherit; padding:5px 8px}
+.taskPlan {background:var(--ds-surface,#fff); border:1px solid var(--line); border-radius:10px; padding:16px; margin:10px 0}
+.taskPlan label {display:grid; gap:5px}
+.taskPlan input {min-width:0; color:var(--ds-text,#192f35)}
+.taskPlan .controls {margin-top:16px}

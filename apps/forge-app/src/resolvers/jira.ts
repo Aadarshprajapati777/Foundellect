@@ -1,6 +1,6 @@
 import api, { route, type APIResponse } from "@forge/api";
 import { z } from "zod";
-import { assess, buildFounderReport, issue, issueId, issueKey, projectKey, recommend, type FounderReport, type Report } from "../domain";
+import { assess, buildFounderReport, childWork, issue, issueId, issueKey, projectKey, recommend, type FounderReport, type Report } from "../domain";
 import { blockers, pullRequests } from "../teamwork-graph/blockers";
 import { issueBlockers } from "../teamwork-graph/links";
 import { projectPage, summarize } from "../overview";
@@ -15,12 +15,13 @@ async function read(response: APIResponse) {
 }
 
 async function readIssue(key: string, includeLinks: boolean) {
-  const requested = includeLinks ? [...fields,"issuelinks"] : fields;
+  const requested = includeLinks ? [...fields,"issuelinks","subtasks"] : fields;
   const response = await api.asUser().requestJira(
     route`/rest/api/3/issue/${z.union([issueKey,issueId]).parse(key)}?fields=${requested.join(",")}`
   );
   const raw = await read(response);
-  return {item:issue.parse(raw), links:raw.fields.issuelinks};
+  return {item:issue.parse(raw), links:raw.fields.issuelinks,
+    children:z.array(childWork).safeParse(raw.fields.subtasks).data};
 }
 
 export async function loadIssue(key: string) {
@@ -38,7 +39,7 @@ export async function inspect(key: string, cloud: string, context: {invocationId
   const checked = new Date().toISOString();
   const today = checked.slice(0,10);
   if (key.includes("-") || /^\d+$/.test(key)) {
-    const {item,links} = await readIssue(key,true);
+    const {item,links,children} = await readIssue(key,true);
     const readGraph = (query:string, variables?:{id:string;after?:string|null}) =>
       api.asUser().requestTeamworkGraph(query, variables);
     const graphContext = {invocationId: context.invocationId, operation: context.operation, target: item.key};
@@ -50,7 +51,7 @@ export async function inspect(key: string, cloud: string, context: {invocationId
       evidence:graph.source ?? "Teamwork Graph",resultCount:graph.items.length,warning:Boolean(graph.warning)}));
     const work = assess(item,today);
     return {target:item.key, checked, work:[work], more:false,
-      graph, changes, recommendation:recommend(work,graph)};
+      graph, changes, children, recommendation:recommend(work,graph)};
   }
   return {target:key,checked,...await openWork([key],today)};
 }

@@ -5,13 +5,13 @@ import { commentId, confirmedComment } from "../comment";
 import { followUp, issueId, issueKey, matchesReview } from "../domain";
 import { canComment, loadIssue } from "./jira";
 
-const receipt = z.object({id:z.uuid(), status:z.string(),comment_id:commentId.nullish()});
+const receipt = z.object({id:z.uuid(), status:z.string(),comment_id:commentId.nullish(),created_issue:issueKey.nullish()});
 const proposal = z.object({
   issue:issueKey, issue_id:z.string().regex(/^\d+$/), updated:z.string().max(64),
   comment:z.literal(followUp)
 });
 
-async function remote(path: string, body: unknown, requestId: string) {
+export async function approvalRequest(path: string, body: unknown, requestId: string) {
   const response = await invokeRemote("foundellect", {
     path:`/api/v1/approvals${path}`, method:"POST",
     headers:{"Content-Type":"application/json", "Idempotency-Key":requestId},
@@ -30,7 +30,8 @@ export async function approvalHistory(input:unknown) {
   const res = await invokeRemote("foundellect",{path:"/api/v1/approvals/history?issue_id="+id,method:"GET"});
   if (!res.ok) throw new Error("Approval history unavailable");
   return z.array(z.object({approval_id:z.uuid(), action:z.string(),
-    occurred_at:z.iso.datetime({offset:true}),comment_id:commentId.nullable()})).max(30).parse(await res.json());
+    occurred_at:z.iso.datetime({offset:true}),comment_id:commentId.nullable(),
+    created_issue:issueKey.nullish(),fact_id:z.uuid().nullish()})).max(30).parse(await res.json());
 }
 
 export async function prepare(input: unknown) {
@@ -39,7 +40,7 @@ export async function prepare(input: unknown) {
   if (!matchesReview(review,item)) throw new StaleReview();
   await canComment(item.key);
   const data = {issue:item.key, issue_id:item.id, updated:item.fields.updated, comment:followUp};
-  const result = await remote("",data,review.requestId);
+  const result = await approvalRequest("",data,review.requestId);
   if (result.status !== "pending") throw new Error("Already used");
   return {...data,id:result.id};
 }
@@ -49,7 +50,7 @@ export async function decide(input: unknown,actor:string) {
     id:z.uuid(), action:z.enum(["approve","reject"])
   }).parse(input);
   const change = (action:string, snapshot = data, comment_id?:string) =>
-    remote(`/${id}`,{action,proposal:snapshot,comment_id},id);
+    approvalRequest(`/${id}`,{action,proposal:snapshot,comment_id},id);
   if (action === "reject") return change(action);
   const item = await loadIssue(data.issue);
   await canComment(item.key);

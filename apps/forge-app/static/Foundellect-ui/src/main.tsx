@@ -138,6 +138,13 @@ function App() {
             <p>Updated {time(work.updated)}. Priority: {work.priority ?? "Unknown"}. Due dates checked in UTC.</p>
           </details>
         </section>
+        {!!report.children?.length && <section>
+          <div className="eyebrow">Delivery progress</div>
+          <h3>{report.children.filter(item=>item.done).length} of {report.children.length} visible subtasks done</h3>
+          {report.children.map(item=><button className="row" key={item.id} disabled={locked} onClick={()=>review(item.key)}>
+            <small>{item.key} &middot; {item.status}</small><strong>{item.title}</strong>
+          </button>)}
+        </section>}
         <h3>What could hold this up?</h3>
         <div className="meta">{report.graph.source ?? "Teamwork Graph"} &middot; Linked as blocking {work.key}</div>
         {report.graph.source && !report.graph.items.length &&
@@ -170,9 +177,9 @@ function App() {
           </div>
         </section> : <Button isDisabled={busy} onClick={()=>run<Preview>("prepare",
           {key:work.key,id:work.id,updated:work.updated,requestId:crypto.randomUUID()},setPreview)}>Preview a follow-up</Button>}
-        <ApprovalHistory key={"audit-"+work.id} id={work.id}/>
+        <ApprovalHistory key={"audit-"+work.id} id={work.id} review={review}/>
         <Decisions key={work.id} work={work}/>
-        <MemoryFacts key={work.id+work.updated} issueKey={work.key} issueId={work.id} updated={work.updated}/>
+        <MemoryFacts key={work.id+work.updated} issueKey={work.key} issueId={work.id} updated={work.updated} review={review}/>
       </>}
     </>}
   </main>;

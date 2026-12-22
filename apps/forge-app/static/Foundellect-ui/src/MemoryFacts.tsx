@@ -3,8 +3,9 @@ import {useEffect,useState,useRef} from "react";
 import {request} from "./bridge";
 import type {MemoryFact as Fact} from "../../../src/resolvers/memory";
 import {MemoryReview} from "./MemoryReview";
+import {TaskReview} from "./TaskReview";
 
-export function MemoryFacts({issueKey,issueId,updated}:{issueKey:string;issueId:string;updated:string}) {
+export function MemoryFacts({issueKey,issueId,updated,review}:{issueKey:string;issueId:string;updated:string;review:(key:string)=>void}) {
   const context = {key:issueKey,id:issueId,updated};
   const [items,setItems] = useState<Fact[]>([]);
   const [history,setHistory] = useState(false);
@@ -65,6 +66,8 @@ export function MemoryFacts({issueKey,issueId,updated}:{issueKey:string;issueId:
 
   return <section>
     <h3>Issue memory</h3>
+    <p>Review a meeting or customer request, share the relevant quotes, then plan a Jira subtask from a saved fact.</p>
+    <MemoryReview context={context} refresh={refresh} items={items}/>
     <p>Search up to 1,000 recent records. The first 50 matches are shown.</p>
     <form className="controls" onSubmit={e=>{e.preventDefault();void load();}}>
       <input aria-label="Search memory" placeholder="Decision, owner or deadline" maxLength={500} value={query}
@@ -82,6 +85,7 @@ export function MemoryFacts({issueKey,issueId,updated}:{issueKey:string;issueId:
       <small>{f.source_type} · {f.source_id} {f.supersedes && " · Revised"}
         {f.source_ref?.start != null && " · Characters "+f.source_ref.start+"–"+f.source_ref.end}
         {f.owner && " · "+f.owner} {f.source_ref?.due && " · Due "+f.source_ref.due}</small>
+      {f.status==="active" && <TaskReview context={context} fact={f} review={review}/>}
       {f.mine && f.status==="active" && f.predicate==="note" && <button className="link" disabled={!!value || busy || !!removing}
         onClick={()=>{setEdit(f);setValue(f.value);}}>Revise note</button>}
       {f.mine && (removing===f.id ? <div className="notice">
@@ -105,6 +109,5 @@ export function MemoryFacts({issueKey,issueId,updated}:{issueKey:string;issueId:
       </label>
       <Button onClick={()=>setExportText("")}>Close export</Button>
     </div>}
-    <MemoryReview context={context} refresh={refresh} items={items}/>
   </section>;
 }

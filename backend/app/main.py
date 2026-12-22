@@ -11,6 +11,7 @@ from psycopg.types.json import Jsonb
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from app.auth.forge import authenticate
+from app.membership import require_member
 from app.memory.decisions import router as decisions
 from app.memory.graph import router as memory_graph
 from app.memory.review import router as memory_review
@@ -34,29 +35,56 @@ app.include_router(workspace_router)
 POLICY = 1
 
 
-class Proposal(BaseModel):
+class Source(BaseModel):
     model_config = ConfigDict(extra="forbid")
     issue: str = Field(pattern=r"^[A-Z][A-Z0-9_]*-[1-9][0-9]*$", max_length=100)
     issue_id: str = Field(pattern=r"^[0-9]{1,30}$")
     updated: str = Field(min_length=1, max_length=64)
-    comment: str = Field(min_length=1, max_length=1000)
 
     def digest(self):
         return hashlib.sha256(json.dumps(self.model_dump(), sort_keys=True).encode()).hexdigest()
 
 
+class Proposal(Source):
+    comment: str = Field(min_length=1, max_length=1000)
+
+
+class Subtask(Source):
+    fact_id: str = Field(pattern=r"^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$")
+    type_id: str = Field(pattern=r"^[0-9]{1,30}$")
+    content_digest: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+    def check_source(self, tx):
+        require_member(tx)
+        db, workspace, _, _ = tx
+        if not db.execute("""
+            SELECT id FROM memory_fact WHERE workspace_id=%s AND id=%s AND status='active'
+            AND entity_type='jira_issue' AND entity_key=%s AND source_ref->>'issueId'=%s
+            FOR UPDATE
+        """, (workspace, self.fact_id, self.issue, self.issue_id)).fetchone():
+            raise HTTPException(409, "Source changed")
+
+
 class Decision(BaseModel):
     model_config = ConfigDict(extra="forbid")
     action: Literal["approve", "reject", "succeeded", "uncertain", "failed"]
-    proposal: Proposal
+    proposal: Proposal | Subtask
+    created_issue: str | None = Field(default=None, pattern=r"^[A-Z][A-Z0-9_]*-[1-9][0-9]*$", max_length=100)
     comment_id: str | None = Field(default=None, pattern=r"^[1-9][0-9]{0,29}$")
 
     @model_validator(mode="after")
     def check_receipt(self):
-        if self.action == "succeeded" and not self.comment_id:
-            raise ValueError("A Jira comment receipt is required")
-        if self.comment_id and self.action not in ("succeeded", "uncertain"):
-            raise ValueError("Unexpected comment receipt")
+        task = isinstance(self.proposal, Subtask)
+        if (task and self.comment_id) or (not task and self.created_issue):
+            raise ValueError("Wrong receipt type")
+        if self.created_issue and (self.created_issue == self.proposal.issue or
+                                   self.created_issue.split("-")[0] != self.proposal.issue.split("-")[0]):
+            raise ValueError("Invalid child key")
+        receipt = self.created_issue or self.comment_id
+        if self.action == "succeeded" and not receipt:
+            raise ValueError("A Jira receipt is required")
+        if receipt and self.action not in ("succeeded", "uncertain"):
+            raise ValueError("Unexpected receipt")
         return self
 
 
@@ -64,6 +92,7 @@ class Receipt(BaseModel):
     id: UUID
     status: str
     comment_id: str | None = None
+    created_issue: str | None = None
 
 
 @app.middleware("http")
@@ -79,16 +108,22 @@ async def unavailable(request, error):
     return JSONResponse({"detail": "Workspace storage unavailable"}, status_code=503)
 
 
-def audit(tx, row, action, comment_id=None):
+def audit(tx, row, action, comment_id=None, created_issue=None):
     db, workspace, actor, correlation = tx
-    db.execute("INSERT INTO audit_event(workspace_id,actor,target,action,approval_id,correlation_id,comment_id)"
-               " VALUES (%s,%s,%s,%s,%s,%s,%s)",
-               (workspace, actor, row["payload"]["issue"], action, row["id"], correlation, comment_id))
+    db.execute("INSERT INTO audit_event(workspace_id,actor,target,action,approval_id,correlation_id,comment_id,created_issue)"
+               " VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+               (workspace, actor, row["payload"]["issue"], action, row["id"], correlation, comment_id, created_issue))
 
 
 @app.post("/api/v1/approvals", response_model=Receipt)
-def prepare(proposal: Proposal, tx: Transaction, idempotency_key: Annotated[UUID, Header()]):
+def prepare(proposal: Proposal | Subtask, tx: Transaction, idempotency_key: Annotated[UUID, Header()]):
     db, workspace, actor, _ = tx
+    if isinstance(proposal, Subtask):
+        proposal.check_source(tx)
+        if db.execute("""SELECT 1 FROM approval WHERE workspace_id=%s AND payload->>'fact_id'=%s
+                         AND status IN ('executing','uncertain','succeeded')""",
+                      (workspace, proposal.fact_id)).fetchone():
+            raise HTTPException(409, "Check existing Jira work")
     row = db.execute("""
         INSERT INTO approval(workspace_id,requester,request_id,payload,digest,policy,status)
         VALUES (%s,%s,%s,%s,%s,%s,'pending')
@@ -113,13 +148,15 @@ class ApprovalEvent(BaseModel):
     action: str
     occurred_at: AwareDatetime
     comment_id: str | None
+    created_issue: str | None
+    fact_id: str | None
 
 
 @app.get("/api/v1/approvals/history", response_model=list[ApprovalEvent])
 def approval_history(issue_id: str, tx: Transaction):
     db, workspace, actor, _ = tx
     return db.execute("""
-        SELECT e.approval_id,e.action,e.occurred_at,e.comment_id
+        SELECT e.approval_id,e.action,e.occurred_at,e.comment_id,e.created_issue,a.payload->>'fact_id' AS fact_id
         FROM approval a JOIN audit_event e ON e.approval_id=a.id AND e.workspace_id=a.workspace_id
         WHERE a.workspace_id=%s AND a.requester=%s AND e.actor=%s AND a.payload->>'issue_id'=%s
         ORDER BY e.occurred_at DESC,e.id DESC LIMIT 30
@@ -146,7 +183,12 @@ def transition(approval_id: UUID, decision: Decision, tx: Transaction):
     elif (row["status"] != "executing" or row["approver"] != actor
           or decision.proposal.digest() != row["digest"]):
         raise HTTPException(409, "No matching execution")
-    db.execute("UPDATE approval SET status=%s, approver=CASE WHEN %s='executing' THEN requester "
-               "ELSE approver END WHERE id=%s AND workspace_id=%s AND requester=%s", (status, status, *args))
-    audit(tx, row, status, decision.comment_id)
-    return Receipt(id=approval_id, status=status, comment_id=decision.comment_id)
+    if status == "executing" and isinstance(decision.proposal, Subtask):
+        decision.proposal.check_source(tx)
+    try:
+        db.execute("UPDATE approval SET status=%s, approver=CASE WHEN %s='executing' THEN requester "
+                   "ELSE approver END WHERE id=%s AND workspace_id=%s AND requester=%s", (status, status, *args))
+    except psycopg.errors.UniqueViolation:
+        raise HTTPException(409, "Task already claimed")
+    audit(tx, row, status, decision.comment_id, decision.created_issue)
+    return Receipt(id=approval_id, status=status, comment_id=decision.comment_id, created_issue=decision.created_issue)

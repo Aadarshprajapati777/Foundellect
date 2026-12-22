@@ -58,7 +58,7 @@ def test_unavailable_storage_cannot_issue_a_receipt(signed, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql://127.0.0.1:1/foundellect_test")
     response = client.post(route, headers=signed(), json=proposal)
     assert response.status_code == 503
-    assert response.json() == {"detail": "Approval storage unavailable"}
+    assert response.json() == {"detail": "Workspace storage unavailable"}
     assert response.headers["x-request-id"]
 
 
@@ -70,6 +70,32 @@ def database(monkeypatch):
     assert url.endswith("/foundellect_test")
     monkeypatch.setenv("DATABASE_URL", url)
     return url
+
+
+def test_task_claim_is_bound_to_active_fact_and_one_child(signed, database):
+    fact = dict(subject="WEB-1", predicate="commitment", value="Test payments",
+                fact_kind="commitment", entity_type="jira_issue", entity_key="WEB-1",
+                source_type="meeting", source_id="weekly", source_ref={"issueId": "101"}, confidence=1)
+    saved = client.post("/api/v1/memory/facts", headers=signed(), json={"facts": [fact]})
+    task = dict(issue="WEB-1", issue_id="101", updated=proposal["updated"], type_id="12",
+                content_digest="a"*64, fact_id=saved.json()["items"][0]["id"])
+    assert client.post(route, headers=signed(), json={**task, "issue_id":"102"}).status_code == 409
+    assert client.post(route, headers=signed(cloud=str(uuid4())), json=task).status_code == 409
+    paths = [route+"/"+client.post(route, headers=signed(actor), json=task).json()["id"]
+             for actor in ("user","user","other")]
+    decision = dict(action="approve", proposal=task)
+    changed = {**task, "content_digest":"b"*64}
+    assert client.post(paths[0], headers=signed(), json=dict(action="approve",proposal=changed)).json()["status"] == "expired"
+    assert client.post(paths[1], headers=signed(), json=decision).json()["status"] == "executing"
+    assert client.post(paths[2], headers=signed("other"), json=decision).status_code == 409
+    decision["action"] = "succeeded"
+    for invalid in ({}, {"created_issue":"ABC-2"}, {"comment_id":"123"}):
+        assert client.post(paths[1], headers=signed(), json={**decision, **invalid}).status_code == 422
+    decision["created_issue"] = "WEB-2"
+    assert client.post(paths[1], headers=signed(), json=decision).json()["created_issue"] == "WEB-2"
+    assert client.post(route, headers=signed(), json=task).status_code == 409
+    events = client.get(route+"/history?issue_id=101", headers=signed()).json()
+    assert events[0]["created_issue"] == "WEB-2" and events[0]["fact_id"] == task["fact_id"]
 
 
 def test_approval_is_single_use_and_isolated(signed, database):
