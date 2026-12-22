@@ -16,15 +16,28 @@ function Test-FoundellectApi([string]$Origin) {
     }
     foreach ($path in $requiredPaths) {
         $method = if ($path -eq '/brief/chat/publish') { 'Post' } else { 'Get' }
-        try {
-            $null = Invoke-WebRequest -Uri "$Origin/api/v1$path" -Method $method @options
-            throw "Unexpected unsigned response for $path."
-        } catch {
-            $response = $_.Exception.Response
-            if ([int]$response.StatusCode -ne 401) { throw }
-            if ($response.Headers -is [System.Net.WebHeaderCollection]) {
-                if (!$response.Headers['X-Request-ID']) { throw }
-            } elseif (!$response.Headers.Contains('X-Request-ID')) { throw }
+        for ($attempt = 1; $attempt -le 3; $attempt++) {
+            try {
+                $null = Invoke-WebRequest -Uri "$Origin/api/v1$path" -Method $method @options
+                throw "Unexpected unsigned response for $path."
+            } catch {
+                $response = $_.Exception.Response
+                if ([int]$response.StatusCode -ne 401) {
+                    $detail = "$($_.ErrorDetails.Message) $($_.Exception.Message)"
+                    if ($Origin -notlike 'https://*' -or $detail -notmatch 'ERR_NGROK_3004') { throw }
+                    if ($attempt -eq 3) {
+                        throw "ERR_NGROK_3004 on $method $Origin/api/v1$path after 3 attempts. Check that the tunnel forwards to http://127.0.0.1:8010 with --inspect=false."
+                    }
+                    Write-Warning "ngrok returned ERR_NGROK_3004 for $path. Retrying with a fresh connection."
+                    $options.DisableKeepAlive = $true
+                    Start-Sleep -Seconds $attempt
+                    continue
+                }
+                if ($response.Headers -is [System.Net.WebHeaderCollection]) {
+                    if (!$response.Headers['X-Request-ID']) { throw }
+                } elseif (!$response.Headers.Contains('X-Request-ID')) { throw }
+                break
+            }
         }
     }
     Write-Host "Foundellect routes and unsigned request rejection checked at $Origin"
@@ -38,28 +51,38 @@ try {
             $cfg[$Matches[1]] = $Matches[2].Trim().Trim('"').Trim("'")
         }
     }
-    $app = 'c85cbfe3-0d31-4c7c-b3bf-fc6090c4ab0c'
-    $dev = '4816c450-c4a0-428d-a610-22ae668bb06a'
-    if (!$Remote) { $Remote = $cfg.FOUNDELLECT_REMOTE }
+    $app = '0e98065d-f63b-4564-892e-a7603ed6bcff'
+    $dev = '76a648eb-875d-448f-b990-9bb2b724fce5'
+    $site = 'one-atlas-zpek.atlassian.net'
+    $manifestId = Select-String -LiteralPath 'manifest.yml' -Pattern '^  id:\s+(ari:cloud:ecosystem::app/\S+)\s*$'
+    if (@($manifestId).Count -ne 1 -or $manifestId.Matches[0].Groups[1].Value -ne "ari:cloud:ecosystem::app/$app") {
+        throw "The Forge manifest must target Foundellect app $app for $site."
+    }
+    $retiredHost = 'greg-detached-deceptively.ngrok-free.dev'
+    if (!$Remote -and $cfg.FOUNDELLECT_REMOTE -notlike "https://$retiredHost*") {
+        $Remote = $cfg.FOUNDELLECT_REMOTE
+    }
     $prefix = 'ari:cloud:ecosystem::environment/'
     if ($cfg.FORGE_APP_ID -ne "ari:cloud:ecosystem::app/$app" -or
         $cfg.FORGE_ENVIRONMENT_ID -notin @("$prefix$dev","$prefix$app/$dev")) {
-        throw 'Expected the registered Foundellect development app and environment in .env.'
+        throw "Expected app $app and development environment $dev in .env for $site."
     }
     if ($GraphLogs -and ($Deploy -or $Upgrade)) { throw 'Run -GraphLogs separately from deployment.' }
     if (!$GraphLogs) { Test-FoundellectApi 'http://127.0.0.1:8010' }
     if (!$Remote) {
         $hint = 'Start ngrok http http://127.0.0.1:8010 --inspect=false in another terminal.'
-        try { $agent = Invoke-RestMethod 'http://127.0.0.1:4040/api/tunnels' -TimeoutSec 3 }
+        try { $agent = Invoke-RestMethod 'http://127.0.0.1:4040/api/tunnels' -TimeoutSec 3 -UseBasicParsing }
         catch { throw $hint }
         $urls = @($agent.tunnels | Where-Object {
             $_.public_url -like 'https://*' -and $_.config.inspect -eq $false -and
             $_.config.addr -match '^http://(127\.0\.0\.1|localhost):8010/?$'
         } | ForEach-Object { $_.public_url })
-        if ($urls.Count -ne 1) { throw $hint }
+        if ($urls.Count -ne 1) { throw "Expected one HTTPS tunnel to port 8010 with inspection disabled. $hint" }
         $Remote = $urls[0]
+        Write-Host "Using local ngrok tunnel $Remote"
     }
     if ($Remote -notmatch '^https://[a-zA-Z0-9.-]+/?$') { throw 'Supply an HTTPS origin without credentials or paths.' }
+    if (([uri]$Remote).Host.TrimEnd('.') -eq $retiredHost) { throw 'This ngrok domain belongs to another account. Use the current local tunnel.' }
     $env:FOUNDELLECT_REMOTE = $Remote.TrimEnd('/')
     $env:FORGE_APP_ID = $cfg.FORGE_APP_ID
     if ($GraphLogs) {
@@ -71,14 +94,19 @@ try {
         return
     }
     Test-FoundellectApi $env:FOUNDELLECT_REMOTE
-    npm.cmd run preflight
-    if ($LASTEXITCODE) { throw 'Forge preflight failed.' }
     if ($Deploy) {
-        forge.cmd deploy --environment development --non-interactive
+        # Deploy runs its own lint and can prompt for developer approval.
+        npm.cmd run preflight:build
+        if ($LASTEXITCODE) { throw 'Forge tests, build or account verification failed.' }
+        Write-Host "Review any Forge approval prompts for development on $site. Remote: $env:FOUNDELLECT_REMOTE"
+        forge.cmd deploy --environment development
         if ($LASTEXITCODE) { throw 'Development deployment failed.' }
+    } else {
+        npm.cmd run preflight
+        if ($LASTEXITCODE) { throw 'Forge preflight failed.' }
     }
     if ($Upgrade) {
-        forge.cmd install --upgrade --environment development --site geekaadarshdev.atlassian.net --product jira
+        forge.cmd install --upgrade --environment development --site $site --product jira
         if ($LASTEXITCODE) { throw 'Development installation upgrade failed.' }
     }
 } finally {

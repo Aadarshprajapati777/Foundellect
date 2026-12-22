@@ -17,8 +17,10 @@ import psycopg
 ROOT = Path(__file__).resolve().parents[1]
 STORE = ROOT / ".tools" / "local-pg17"
 DATA = STORE / "data"
-DB = "postgresql://postgres@127.0.0.1:55432/"
-API = "http://127.0.0.1:8010"
+DB_PORT = 55432
+API_PORT = 8010
+DB = f"postgresql://postgres@127.0.0.1:{DB_PORT}/"
+API = f"http://127.0.0.1:{API_PORT}"
 
 
 def run(*args, env=None):
@@ -68,17 +70,17 @@ def probe(process):
 
 def already_running():
     busy = []
-    for port in (8010, 55432):
+    for port in (API_PORT, DB_PORT):
         with socket.socket() as sock:
             try:
                 sock.bind(("127.0.0.1", port))
             except OSError as exc:
-                if exc.errno != errno.EADDRINUSE and getattr(exc, "winerror", None) != 10048:
+                if exc.errno != errno.EADDRINUSE and getattr(exc, "winerror", None) not in (10048, 10013):
                     raise
                 busy.append(port)
     if not busy:
         return False
-    if 8010 in busy:
+    if API_PORT in busy:
         try:
             response = httpx.get(API + "/openapi.json", trust_env=False, timeout=3)
             if response.is_success and response.json()["info"]["title"] == "Foundellect":
@@ -86,7 +88,7 @@ def already_running():
                 return True
         except (httpx.HTTPError, ValueError, KeyError, TypeError):
             pass
-    names = {8010: "FastAPI", 55432: "PostgreSQL"}
+    names = {API_PORT: "FastAPI", DB_PORT: "PostgreSQL"}
     ports = ", ".join(f"{p} ({names[p]})" for p in busy)
     raise SystemExit(
         f"Cannot start Foundellect. Port in use: {ports}. No services were stopped.\n"
@@ -113,7 +115,7 @@ def main():
             password.write_text(cfg["OWNER_PASSWORD"], encoding="utf-8")
             run("initdb", "-D", DATA, "-U", "postgres", "-A", "scram-sha-256",
                 "--pwfile="+str(password), "-E", "UTF8", "--locale=C")
-    run("pg_ctl", "-D", DATA, "-l", STORE / "postgres.log", "-o", "-p 55432 -h 127.0.0.1", "-w", "start")
+    run("pg_ctl", "-D", DATA, "-l", STORE / "postgres.log", "-o", f"-p {DB_PORT} -h 127.0.0.1", "-w", "start")
     try:
         with psycopg.connect(DB+"postgres", password=cfg["OWNER_PASSWORD"], autocommit=True) as db:
             if not db.execute("SELECT 1 FROM pg_database WHERE datname='foundellect'").fetchone():
@@ -135,8 +137,10 @@ def main():
         with psycopg.connect(env["DATABASE_URL"], password=env["PGPASSWORD"]) as db:
             for table in ("workspace", "memory_review", "approval", "founder_turn", "workspace_profile"):
                 db.execute("SELECT 1 FROM " + table + " LIMIT 1")
+        env["FOUNDELLECT_AUTH_DIAGNOSTICS"] = str(STORE / "forge-auth.log")
+        env["FOUNDELLECT_LOCAL_RECALL"] = "1"
         process = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app",
-                                    "--host", "127.0.0.1", "--port", "8010", "--no-access-log"],
+                                    "--host", "127.0.0.1", "--port", str(API_PORT), "--no-access-log"],
                                    cwd=ROOT / "backend", env=env)
         try:
             probe(process)

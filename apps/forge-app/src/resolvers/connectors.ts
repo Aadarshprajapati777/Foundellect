@@ -15,10 +15,11 @@ const command=z.discriminatedUnion("action",[
   z.object({...proposal,action:z.literal("approve"),actionId}),
   z.object({...context,action:z.literal("read"),actionId})
 ]);
+const notice=z.string().max(250).nullish();
 const status=z.object({meeting:z.string().nullable(),slack:z.string().nullable(),
-  history:z.array(z.object({id:actionId,kind,state:z.string(),sent_at:z.string()})).max(10)});
+  history:z.array(z.object({id:actionId,kind,state:z.string(),sent_at:z.string(),notice})).max(10)});
 const preview=z.object({id:actionId,target:z.string(),message:z.string()});
-const imported=z.object({text:z.string().max(6000),truncated:z.boolean(),kind});
+const imported=z.object({text:z.string().max(12000).refine(s=>Array.from(s).length<=6000),truncated:z.boolean(),kind,notice});
 export type ConnectorStatus=z.infer<typeof status>;
 export type ConnectorPreview=z.infer<typeof preview>;
 export type Imported=z.infer<typeof imported>;
@@ -36,11 +37,19 @@ export async function connector(input:unknown) {
       ...("kind" in cmd ? {kind:cmd.kind,consent:cmd.consent,meeting_url:cmd.meeting_url} : {})})
   });
   if (response.status===403) throw new ConnectorError("Requires the configured workspace owner, site and mapped Jira project.");
+  if (response.status===424 && cmd.action==="preview" && cmd.kind==="meeting") {
+    const error=z.object({detail:z.string()}).safeParse(await response.json());
+    const code=error.success ? error.data.detail : "";
+    throw new ConnectorError(code==="recall_auth"
+      ? "Recall.ai denied access. Check that the API key belongs to the displayed region. No bot was sent."
+      : code==="recall_limit" ? "Recall.ai is rate limited. Wait before previewing again. No bot was sent."
+      : "The backend could not verify Recall.ai access. Check connectivity and try again. No bot was sent.");
+  }
   if (response.status===409) throw new ConnectorError("Check the provider, assignee and recent requests. Approvals expire in 10 minutes; one send per target per UTC day.");
   if (!response.ok) throw new ConnectorError("Cannot confirm this connector request. Check recent activity before retrying.");
   const result=await response.json();
   if (cmd.action==="status") return status.parse(result);
   if (cmd.action==="preview") return preview.parse(result);
   if (cmd.action==="read") return imported.parse(result);
-  return z.object({state:z.enum(["accepted","uncertain","declined"])}).parse(result);
+  return z.object({state:z.enum(["accepted","uncertain","declined"]),notice}).parse(result);
 }

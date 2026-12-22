@@ -39,7 +39,7 @@ export function MemoryReview({context,refresh,items,capture,resume=false}:{conte
     <p>Paste a permitted excerpt. Drafts are private for 30 days. Only the quotes you select and their metadata will be shared with this issue.</p>
     <fieldset disabled={busy}>
       {!current && <>
-        <Suspense fallback={<small>Loading connectors...</small>}><Connectors context={context} hasDraft={!!text || !!reference} onImport={(data,ref)=>{
+        <Suspense fallback={<small>Loading connectors...</small>}><Connectors key={context.id+":"+context.updated} context={context} hasDraft={!!text || !!reference} onImport={(data,ref)=>{
           setSource(data.kind);setReference(ref);setText(data.text);setAi(false);
         }}/></Suspense>
         <label>Source <select value={source} onChange={e=>setSource(e.target.value)}>

@@ -2,7 +2,7 @@ environment:
   variables:
     - FOUNDELLECT_REMOTE
 app:
-  id: ari:cloud:ecosystem::app/c85cbfe3-0d31-4c7c-b3bf-fc6090c4ab0c
+  id: ari:cloud:ecosystem::app/0e98065d-f63b-4564-892e-a7603ed6bcff
   runtime:
     name: nodejs24.x
   rovo:

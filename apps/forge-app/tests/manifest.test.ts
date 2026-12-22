@@ -22,7 +22,7 @@ test("the development remote targets the registered Forge app",()=>{
   assert.ok(id);
   assert.equal(example.match(/^FORGE_APP_ID=(.+)$/m)?.[1],app.id);
   assert.equal(example.match(/^FORGE_ENVIRONMENT_ID=(.+)$/m)?.[1],
-    `ari:cloud:ecosystem::environment/${id}/4816c450-c4a0-428d-a610-22ae668bb06a`);
+    `ari:cloud:ecosystem::environment/${id}/76a648eb-875d-448f-b990-9bb2b724fce5`);
 });
 
 test("the question opens this app's agent for the reviewed target",()=>{

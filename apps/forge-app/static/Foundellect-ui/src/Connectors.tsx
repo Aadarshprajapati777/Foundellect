@@ -27,10 +27,12 @@ export function Connectors({context,onImport,hasDraft}:Props) {
       if (action==="approve") {
         if (!plan || !consent || plan.id!==actionId) return;
         setPlan(undefined);setConsent(false);setStatus(undefined);
-        const res=await request<{state:string}>("connector",payload);
+        const res=await request<{state:string;notice?:string|null}>("connector",payload);
         if ("error" in res) return setNotice(res.error);
-        setNotice(res.data.state==="accepted" ? "Request accepted. Refresh activity to check for a transcript or reply." :
-          res.data.state==="declined" ? "Slack declined the request." : "Result uncertain. Do not repeat the request.");
+        setNotice(res.data.state==="accepted" ? (kind==="meeting"
+          ? "Recall.ai accepted the request. Admit the bot in Meet, then refresh activity after the call."
+          : "Slack accepted the DM. Ask the assignee to reply in its thread, then refresh activity.") :
+          res.data.state==="declined" ? res.data.notice || "Provider declined the request." : "Result uncertain. Do not repeat the request.");
       } else if (action==="preview") {
         const res=await request<ConnectorPreview>("connector",payload);
         if ("error" in res) return setNotice(res.error);
@@ -38,16 +40,19 @@ export function Connectors({context,onImport,hasDraft}:Props) {
       } else if (action==="read") {
         const res=await request<Imported>("connector",payload);
         if ("error" in res) return setNotice(res.error);
-        if (!res.data.text) return setNotice("No transcript or threaded reply available yet. Check the provider status.");
+        if (!res.data.text) return setNotice(res.data.notice || (res.data.kind==="meeting"
+          ? "No transcript yet. Check bot admission and wait for processing after the meeting."
+          : "No threaded replies yet. Reply in the original DM thread. If Messages is missing, check Slack App Home settings."));
         onImport(res.data,`${res.data.kind} / ${actionId}`);
         setNotice(res.data.truncated ? "Only the first 6,000 characters were imported. Select a shorter excerpt before extraction." :
           "Imported privately. Review and edit the excerpt before extraction.");
       } else {
-        setStatus(undefined);
+        setStatus(undefined);setConsent(false);
         const res=await request<ConnectorStatus>("connector",payload);
         if ("error" in res) return setNotice(res.error);
         setStatus(res.data);
         if (!res.data.meeting && res.data.slack) setKind("slack");
+        if (!res.data.slack && res.data.meeting) setKind("meeting");
       }
     } catch { setNotice("Connection lost. Check provider activity before retrying."); }
     finally {sending.current=false;setBusy(false);}
@@ -56,7 +61,7 @@ export function Connectors({context,onImport,hasDraft}:Props) {
     <summary>Meeting bot &amp; Slack check-ins</summary>
     {!plan && <Button isDisabled={busy} onClick={()=>run("status")}>Refresh connections and activity</Button>}
     {status && !plan && <>
-      <p>Recall.ai: {status.meeting || "not configured"} &middot; Slack: {status.slack ? `mapped to ${status.slack}` : "no configured recipient for this assignee"}</p>
+      <p>Recall.ai region: {status.meeting || "not configured"} &middot; Slack: {status.slack ? `mapped to ${status.slack}` : "check bot settings and assignee mapping"}</p>
       {(status.meeting || status.slack) && <>
         <label>Action <select disabled={busy} value={kind} onChange={e=>{setConsent(false);setKind(e.target.value as Imported["kind"]);}}>
           <option disabled={!status.meeting} value="meeting">Join Google Meet now</option>
@@ -72,6 +77,7 @@ export function Connectors({context,onImport,hasDraft}:Props) {
       </>}
       {status.history.map(h=><div key={h.id} className="controls">
         <small>{h.kind} &middot; {new Date(h.sent_at).toLocaleString()} &middot; {h.state}</small>
+        {h.notice && <small>{h.notice}</small>}
         {h.state==="accepted" && <Button isDisabled={busy || hasDraft} onClick={()=>run("read",h.id)}>
           {h.kind==="meeting" ? "Import transcript" : "Import thread replies"}</Button>}
       </div>)}

@@ -5,7 +5,8 @@
   "scripts": {
     "verify:live": "tsx tests/live/jira.ts --guided",
     "verify:jira": "tsx tests/live/jira.ts",
-    "preflight": "npm run check && npm run build && forge whoami --non-interactive && forge lint -e development --non-interactive",
+    "preflight:build": "npm run check && npm run build && forge whoami --non-interactive",
+    "preflight": "npm run preflight:build && forge lint -e development --non-interactive",
     "check": "tsc --noEmit && tsx --test tests/*.test.ts",
     "build": "npm --prefix static/Foundellect-ui run build"
   },

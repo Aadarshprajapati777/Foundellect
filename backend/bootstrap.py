@@ -10,7 +10,8 @@ from psycopg import sql
 def main():
     url = os.environ["DATABASE_URL"]
     if url not in ("postgresql://postgres@db/foundellect", "postgresql://postgres@db/foundellect_test",
-                   "postgresql://postgres@127.0.0.1:55432/foundellect"):
+                   "postgresql://postgres@127.0.0.1:55432/foundellect",
+                   "postgresql://postgres@127.0.0.1:55433/foundellect"):
         raise RuntimeError("Expected a local Foundellect development database")
     command.upgrade(Config("alembic.ini"), "head")
     password = os.environ["RUNTIME_PASSWORD"]

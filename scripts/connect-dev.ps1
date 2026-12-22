@@ -19,10 +19,11 @@ try {
         }
     }
     if ($ReleaseReview) {
-        $env:FOUNDELLECT_REMOTE = 'https://greg-detached-deceptively.ngrok-free.dev'
-        if (!(Get-Content .env | Where-Object { $_ -ceq "FOUNDELLECT_REMOTE=$env:FOUNDELLECT_REMOTE" })) {
-            throw 'Unexpected development remote.'
+        $setting = Select-String -Path .env -Pattern '^FOUNDELLECT_REMOTE=(https://[a-zA-Z0-9.-]+/?)$'
+        if (@($setting).Count -ne 1) {
+            throw 'Use scripts\verify-development.ps1 -Deploy for local ngrok discovery.'
         }
+        $env:FOUNDELLECT_REMOTE = $setting.Matches[0].Groups[1].Value
         while ((Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory -lt 1572864) {
             if ((Read-Host 'Low virtual memory. Close unused apps, then Enter to retry or Q to quit') -eq 'Q') { return }
         }
