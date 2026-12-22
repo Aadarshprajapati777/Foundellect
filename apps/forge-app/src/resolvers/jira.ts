@@ -5,6 +5,7 @@ import { blockers, pullRequests } from "../teamwork-graph/blockers";
 import { issueBlockers, withDependencies } from "../teamwork-graph/links";
 import { projectPage, summarize } from "../overview";
 import { execution, reference, type Reference } from "../execution";
+import { githubEvidence } from "./github";
 
 const fields = ["summary", "status", "assignee", "priority", "duedate", "updated", "issuetype"];
 export class AccessError extends Error {}
@@ -54,6 +55,17 @@ async function serviceRequests(key:string) {
   }
 }
 
+async function confluenceMeta(ref:Reference) {
+  const id = ref.url.match(/\/pages\/(\d+)/)?.[1] ?? ref.url.match(/pageId=(\d+)/)?.[1];
+  if (!id) return;
+  try {
+    const response = await api.asUser().requestConfluence(route`/wiki/rest/api/content/${id}`);
+    if (!response.ok) return;
+    const page = z.object({title:z.string(),status:z.string()}).parse(await response.json());
+    return {title:page.title,status:page.status};
+  } catch { return; }
+}
+
 async function references(id:string) {
   try {
     const response=await api.asUser().requestJira(route`/rest/api/3/issue/${id}/remotelink`);
@@ -64,7 +76,11 @@ async function references(id:string) {
       const ref=parsed.success && reference(parsed.data.object.url);
       if (ref) links.set(ref.url,ref);
     }
-    return {items:[...links.values()].slice(0,15),warning:links.size>15 ? "Showing the first 15 references." : undefined};
+    const items=[...links.values()].slice(0,15);
+    await Promise.all(items.map(async ref=>{
+      if (ref.kind==="Confluence") Object.assign(ref,await confluenceMeta(ref));
+    }));
+    return {items,warning:links.size>15 ? "Showing the first 15 references." : undefined};
   } catch {
     return {items:[],warning:"Jira remote links unavailable."};
   }
@@ -78,17 +94,19 @@ export async function inspect(key: string, cloud: string, context: {invocationId
     const readGraph = (query:string, variables?:{id:string;after?:string|null}) =>
       api.asUser().requestTeamworkGraph(query, variables);
     const graphContext = {invocationId: context.invocationId, operation: context.operation, target: item.key};
-    const [graph, changes, linksOut, requests] = await Promise.all([
+    const [graph, changes, linksOut, requests, development] = await Promise.all([
       issueBlockers(item.id, links, () => blockers(readGraph, cloud, item.id, graphContext)),
       pullRequests(readGraph, cloud, item.id, graphContext),
       references(item.id),
-      Array.isArray(links) && links.length===0 ? {items:[]} : serviceRequests(item.key)
+      Array.isArray(links) && links.length===0 ? {items:[]} : serviceRequests(item.key),
+      githubEvidence(item.key)
     ]);
     console.info(JSON.stringify({source:"teamwork-graph",query:"issueBlockers",target:item.key,
       evidence:graph.source ?? "Teamwork Graph",resultCount:graph.items.length,warning:Boolean(graph.warning)}));
     const work = withDependencies(assess(item,today),links);
     return {target:item.key, checked, work:[work], more:false,
-      graph, changes, children, requests,references:linksOut,execution:execution(work,graph,changes,checked),
+      graph, changes, children, requests,references:linksOut,development,
+      execution:execution(work,graph,changes,checked,development),
       recommendation:recommend(work,graph)};
   }
   const open = await openWork([key],today);

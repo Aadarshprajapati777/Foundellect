@@ -56,6 +56,9 @@ export function Connectors({context,onImport,hasDraft}:Props) {
     <summary>Meeting bot &amp; Slack check-ins</summary>
     {!plan && <Button isDisabled={busy} onClick={()=>run("status")}>Refresh connections and activity</Button>}
     {status && !plan && <>
+      {!!status.suggested?.length && <p className="notice">
+        Scheduled check-in sweep suggests contacting the assignee — no recent check-in activity on this issue.
+      </p>}
       <p>Recall.ai: {status.meeting || "not configured"} &middot; Slack: {status.slack ? `mapped to ${status.slack}` : "no configured recipient for this assignee"}</p>
       {(status.meeting || status.slack) && <>
         <label>Action <select disabled={busy} value={kind} onChange={e=>{setConsent(false);setKind(e.target.value as Imported["kind"]);}}>

@@ -28,7 +28,8 @@ def environment_matches(app_id: str, configured: str, received: str) -> bool:
     return configured in allowed and received in allowed
 
 
-def authenticate(token: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer())]) -> Identity:
+def verify(token: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer())],
+           principal_required: bool = True) -> Identity:
     app_id = os.getenv("FORGE_APP_ID")
     environment = os.getenv("FORGE_ENVIRONMENT_ID")
     if not app_id or not environment:
@@ -48,9 +49,20 @@ def authenticate(token: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBear
         if not any(c["name"] == "jira" and c.get("cloudId") == site
                    for c in app["installation"]["contexts"]):
             raise ValueError
+        actor = claims.get("principal") or "system"
+        if principal_required and actor == "system":
+            raise ValueError
         return Identity(environment=environment, installation=app["installation"]["id"],
-                        site=site, actor=claims["principal"])
+                        site=site, actor=actor)
     except jwt.PyJWKClientConnectionError:
         raise HTTPException(503, "Forge verification unavailable") from None
     except (jwt.PyJWTError, KeyError, TypeError, ValueError, AttributeError):
         raise HTTPException(401, "Invalid Forge user invocation") from None
+
+
+def authenticate(token: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer())]) -> Identity:
+    return verify(token)
+
+
+def authenticate_system(token: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer())]) -> Identity:
+    return verify(token, principal_required=False)

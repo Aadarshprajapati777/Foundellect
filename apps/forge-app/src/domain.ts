@@ -74,6 +74,13 @@ export type TaskPreview = {
   id:string;type_id:string;type_name:string;
   assignment?:"default"|"self"|"parent";assignee?:string;ownerLabel?:string;due?:string;
 };
+export type Development = {
+  configured:boolean;
+  commits:{sha:string;message:string;date?:string|null;url:string}[];
+  pulls:{number:number;title:string;state:string;merged:boolean;url:string;updated?:string|null}[];
+  checks:{total:number;passed:number;failed:number;pending:number}|null;
+  warning?:string;
+};
 export type Report = {
   target: string; checked: string; work: Work[]; more: boolean;
   brief?:ReturnType<typeof deliveryBrief>;
@@ -81,6 +88,7 @@ export type Report = {
   references?:Evidence<Reference>;
   requests?:Evidence<{key:string;status:string}>;
   children?:z.infer<typeof childWork>[];
+  development?:Development;
   graph?: Blockers; changes?: PullRequests; recommendation?: string
 };
 

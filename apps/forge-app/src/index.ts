@@ -1,4 +1,4 @@
-import { getAppContext } from "@forge/api";
+import api, { getAppContext, route } from "@forge/api";
 import { readWorkspace, changeWorkspace, SetupError } from "./resolvers/workspace";
 import { BriefConflict, SharingDenied, readBrief, saveBrief, readChat, sendChat, publishChat } from "./resolvers/brief";
 import Resolver from "@forge/resolver";
@@ -12,6 +12,7 @@ import { AccessError, founderReport, inspect, overview } from "./resolvers/jira"
 import { memoryFacts, saveMemoryFact, reviewMemory, reviewQueue, personalMemory } from "./resolvers/memory";
 import { actionIdentity, IdentityError } from "./rovo/context";
 import { connector, ConnectorError } from "./resolvers/connectors";
+import { invokeRemote } from "./resolvers/remote";
 
 const identity = z.object({cloudId:z.uuid(),accountId:z.string().min(1)});
 const resolver = new Resolver();
@@ -84,6 +85,34 @@ for (const [name, run] of Object.entries(operations)) {
   });
 }
 export const handler = resolver.getDefinitions();
+
+// Scheduled trigger: collect stale assigned work and let the backend queue
+// private check-in suggestions. The sweep never sends; every suggestion still
+// requires an explicit owner preview and approval in the issue panel.
+export async function sweep() {
+  let outcome = "failed";
+  try {
+    const response = await api.asApp().requestJira(route`/rest/api/3/search/jql`, {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({fields: ["assignee", "updated"], maxResults: 50,
+        jql: "statusCategory != Done AND assignee is not EMPTY ORDER BY updated ASC"})
+    });
+    if (!response.ok) { outcome = "jira-" + response.status; return; }
+    const result = z.object({issues: z.array(z.object({
+      id: z.string(), key: z.string(),
+      fields: z.object({updated: z.string(),
+        assignee: z.object({accountId: z.string()}).nullable()})
+    }))}).parse(await response.json());
+    const issues = result.issues.map(item => ({issue: item.key, issue_id: item.id,
+      owner: item.fields.assignee?.accountId ?? null, updated: item.fields.updated}));
+    const remote = await invokeRemote("foundellect", {
+      path: "/system/sweep", method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({issues})});
+    outcome = remote.ok ? "read" : "remote-" + remote.status;
+  } finally {
+    console.info(JSON.stringify({tool: "checkin-sweep", outcome}));
+  }
+}
 
 export async function health(input:unknown,context:unknown) {
   return runAction("get-project-health", input, context, (value) =>

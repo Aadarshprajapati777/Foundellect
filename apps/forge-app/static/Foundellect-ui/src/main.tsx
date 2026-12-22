@@ -185,7 +185,8 @@ function App() {
           <p>These are references, not verified page contents or release evidence.</p>
           {report.references.warning && <p>{report.references.warning}</p>}
           {report.references.items.map(ref=><p key={ref.url}>
-            <button className="link" onClick={()=>router.open(ref.url)}>{ref.kind} &middot; {ref.url}</button>
+            <button className="link" onClick={()=>router.open(ref.url)}>{ref.kind} &middot; {ref.title || ref.url}</button>
+            {ref.status && <small> ({ref.status})</small>}
           </p>)}
         </section>}
         {report.changes && <details open={!!report.changes.items.length}>
@@ -200,6 +201,22 @@ function App() {
             <small>{change.id}</small>
           </p>)}
         </details>}
+        {report.development?.configured && <section>
+          <div className="eyebrow">Development activity</div>
+          {report.development.warning && <p className="notice">{report.development.warning}</p>}
+          {report.development.pulls.map(p => <p key={p.number}>
+            <button className="link" onClick={()=>router.open(p.url)}>#{p.number} {p.title}</button>
+            {" "}&middot; {p.merged ? "Merged" : p.state} {p.updated && `/ Updated ${time(p.updated)}`}
+          </p>)}
+          {report.development.commits.map(c => <p key={c.url}>
+            <button className="link" onClick={()=>router.open(c.url)}>{c.sha}</button> {c.message}
+          </p>)}
+          {!!report.development.checks?.total && <p>
+            CI &middot; {report.development.checks.passed}/{report.development.checks.total} passing
+            {report.development.checks.failed ? `, ${report.development.checks.failed} failed` : ""}
+            {report.development.checks.pending ? `, ${report.development.checks.pending} pending` : ""}
+          </p>}
+        </section>}
         <h3>Suggested next step</h3>
         <p>{report.recommendation}</p>
         {preview ? <section>

@@ -27,3 +27,20 @@ test("missing code evidence stays unknown; a fresh merge contributes without pro
     {items:[{id:"1",title:"Launch",status:"MERGED"}]},checked);
   assert.equal(done.score,100);
 });
+
+test("development evidence contributes CI and merge signals only when configured",()=>{
+  const empty={configured:false,commits:[],pulls:[],checks:null};
+  const base=execution(work,{items:[]},{items:[],warning:"Access denied"},checked,empty);
+  assert.equal(base.possible,100);
+  const green=execution(work,{items:[]},{items:[]},checked,
+    {configured:true,commits:[],pulls:[],checks:{total:3,passed:3,failed:0,pending:0}});
+  assert.ok(green.factors.some(f=>f.label==="CI checks passing"));
+  assert.ok(green.unknown.includes("CI status not confirmed")===false);
+  const red=execution(work,{items:[]},{items:[]},checked,
+    {configured:true,commits:[],pulls:[],checks:{total:3,passed:1,failed:1,pending:1}});
+  assert.equal(red.possible,110);
+  assert.ok(red.factors.some(f=>f.points===0 && /CI checks incomplete/.test(f.label)));
+  const merged=execution(work,{items:[]},{items:[]},checked,
+    {configured:true,commits:[],pulls:[{number:1,title:"DEV-1 launch",state:"closed",merged:true,url:"https://github.com/a/b/pull/1"}],checks:null});
+  assert.ok(merged.factors.some(f=>f.label==="Merged pull request visible"));
+});

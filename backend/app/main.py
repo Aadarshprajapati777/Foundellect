@@ -10,9 +10,11 @@ from fastapi.responses import JSONResponse
 from psycopg.types.json import Jsonb
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
-from app.auth.forge import authenticate
+from app.auth.forge import authenticate, authenticate_system
 from app.connectors import router as connectors
+from app.github import router as github
 from app.membership import require_member
+from app.system import router as system
 from app.memory.decisions import router as decisions
 from app.memory.graph import router as memory_graph
 from app.memory.review import router as memory_review
@@ -34,6 +36,12 @@ app.include_router(brief)
 app.include_router(conversation)
 app.include_router(workspace_router)
 app.include_router(connectors)
+app.include_router(github)
+# Scheduled-trigger calls carry no user principal; mount separately so the
+# global user-authentication dependency does not reject them.
+system_app = FastAPI(dependencies=[Depends(authenticate_system)], openapi_url=None)
+system_app.include_router(system)
+app.mount("/system", system_app)
 POLICY = 1
 
 

@@ -85,7 +85,10 @@ def status(body: Context, tx: Transaction):
     rows = db.execute("""SELECT id,kind,state,sent_at FROM connector_action
         WHERE workspace_id=%s AND actor=%s AND issue_id=%s AND issue=%s AND sent_at IS NOT NULL
         ORDER BY sent_at DESC LIMIT 10""", (workspace, actor, body.issue_id, body.issue)).fetchall()
-    return {**cfg, "history": rows}
+    suggested = db.execute("""SELECT id,kind,created_at FROM connector_action
+        WHERE workspace_id=%s AND actor=%s AND issue_id=%s AND issue=%s AND state='suggested'
+        ORDER BY created_at LIMIT 5""", (workspace, actor, body.issue_id, body.issue)).fetchall()
+    return {**cfg, "history": rows, "suggested": suggested}
 
 
 @router.post("/preview")
@@ -95,6 +98,9 @@ def preview(body: Proposal, tx: Transaction):
     row = db.execute("""INSERT INTO connector_action(workspace_id,actor,issue,issue_id,kind,digest,target_hash)
         VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
         (workspace, actor, body.issue, body.issue_id, body.kind, fingerprint(body, target, message), digest(target))).fetchone()
+    db.execute("""DELETE FROM connector_action WHERE workspace_id=%s AND actor=%s
+                  AND issue_id=%s AND issue=%s AND kind=%s AND state='suggested'""",
+               (workspace, actor, body.issue_id, body.issue, body.kind))
     return {"id":row["id"], "target":target, "message":message}
 
 

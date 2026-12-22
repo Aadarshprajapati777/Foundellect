@@ -1,6 +1,7 @@
-import type { Blockers, PullRequests, Work } from "./domain";
+import type { Blockers, Development, PullRequests, Work } from "./domain";
 
-export type Reference = {kind:"Confluence"|"Jira Service Management"|"GitHub"|"Bitbucket";url:string};
+export type Reference = {kind:"Confluence"|"Jira Service Management"|"GitHub"|"Bitbucket";url:string;
+  title?:string;status?:string};
 
 // Jira remote links are user-supplied. Only expose canonical product paths, never URL secrets.
 export function reference(raw:unknown):Reference | undefined {
@@ -19,7 +20,8 @@ export function reference(raw:unknown):Reference | undefined {
   if (/^\/servicedesk\/customer\/portal\/\d+\/[A-Z][A-Z0-9_]*-\d+\/?$/.test(path)) return link("Jira Service Management");
 }
 
-export function execution(work:Work, blockers:Blockers, changes:PullRequests, checked:string) {
+export function execution(work:Work, blockers:Blockers, changes:PullRequests, checked:string,
+    development?:Development) {
   const factors:{label:string;points:number}[]=[];
   const unknown:string[]=[];
   function add(label:string,points:number) { factors.push({label,points}); }
@@ -43,12 +45,19 @@ export function execution(work:Work, blockers:Blockers, changes:PullRequests, ch
     const days=Math.floor((Date.parse(checked)-Math.max(...timestamps))/86400000);
     add(`Latest visible update ${days}d ago`,days<3 ? 10 : days<7 ? 5 : 0);
   } else unknown.push("No reliable update time");
-  const merged=changes.items.some(c=>c.status==="MERGED");
+  const merged=changes.items.some(c=>c.status==="MERGED") || development?.pulls.some(p=>p.merged);
   if (merged) add("Merged pull request visible",10);
-  else if (changes.items.some(c=>c.status==="OPEN")) add("Open pull request visible",5);
+  else if (changes.items.some(c=>c.status==="OPEN") || development?.pulls.length)
+    add("Open pull request visible",5);
   else unknown.push("No open or merged pull request confirmed");
   if (changes.warning) unknown.push(changes.warning);
-  const possible=work.done ? 85 : 100;
+  if (development?.checks?.total) {
+    const {failed,pending,total,passed}=development.checks;
+    add(failed||pending ? `CI checks incomplete (${passed}/${total} passing)` : "CI checks passing",
+      failed||pending ? 0 : 10);
+  } else if (development?.configured) unknown.push("CI status not confirmed");
+  if (development?.warning) unknown.push(development.warning);
+  const possible=(work.done ? 85 : 100)+(development?.configured ? 10 : 0);
   return {score:Math.round(100*factors.reduce((total,f)=>total+f.points,0)/possible),possible,factors,unknown,
     meaning:"Evidence score, not percent complete. Unknowns earn no points and do not prove inactivity. A merge does not prove deployment."};
 }

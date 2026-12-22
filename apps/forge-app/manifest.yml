@@ -36,6 +36,12 @@ modules:
       handler: index.health
     - key: issue-context
       handler: index.issueContext
+    - key: sweep
+      handler: index.sweep
+  scheduledTrigger:
+    - key: checkin-sweep
+      function: sweep
+      interval: hour
   action:
     - key: get-project-health
       name: Get project health
@@ -100,6 +106,7 @@ permissions:
   scopes:
     - read:jira-work
     - write:jira-work
+    - read:content:confluence
     - read:graph:issue:jira
     - read:graph:issue-status:jira
     - read:graph:pull-request:external

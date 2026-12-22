@@ -16,7 +16,8 @@ const command=z.discriminatedUnion("action",[
   z.object({...context,action:z.literal("read"),actionId})
 ]);
 const status=z.object({meeting:z.string().nullable(),slack:z.string().nullable(),
-  history:z.array(z.object({id:actionId,kind,state:z.string(),sent_at:z.string()})).max(10)});
+  history:z.array(z.object({id:actionId,kind,state:z.string(),sent_at:z.string()})).max(10),
+  suggested:z.array(z.object({id:actionId,kind,created_at:z.string()})).max(5).default([])});
 const preview=z.object({id:actionId,target:z.string(),message:z.string()});
 const imported=z.object({text:z.string().max(6000),truncated:z.boolean(),kind});
 export type ConnectorStatus=z.infer<typeof status>;
