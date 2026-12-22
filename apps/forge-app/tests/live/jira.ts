@@ -75,8 +75,8 @@ async function verifyIssue(frame:Frame, item:z.infer<typeof issue>, dependency?:
   const content=await card.first().innerText({timeout:10000});
   const matches = content.includes(`${item.key} `) && content.includes(item.fields.status.name);
   result("Issue panel matches Jira key, summary and status",matches);
-  const link=frame.getByRole("button",{name:blocker,exact:true});
-  result("Graph returned the expected blocker title and Jira ID",
+  const link=frame.getByRole("button").filter({hasText:blocker}).first();
+  result("Issue evidence returned the expected blocker title and Jira ID",
     !!dependency && await link.isVisible() &&
     (await link.locator("..").innerText()).includes(`Jira ID ${dependency.id}`));
   result("Graph returned visible linked code changes",
@@ -126,7 +126,7 @@ async function inspectSite(page:Page):Promise<Item|undefined> {
   await page.goto(`${site}/jira/${project.data.projectTypeKey}/projects/FTEST/apps/${app}`,{waitUntil:"domcontentloaded"});
   const projectFrame=await surface(page,".eyebrow",60);
   result("Project page rendered FTEST open work",
-    !!projectFrame && (await projectFrame.locator(".eyebrow").innerText()).includes("FTEST"));
+    !!projectFrame && (await projectFrame.locator(".eyebrow").first().innerText()).includes("FTEST"));
   if (launches.length!==1) return;
   const item=launches[0];
   result("Project page shows the matching open issue",!!projectFrame &&

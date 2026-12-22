@@ -14,22 +14,18 @@ function Test-FoundellectApi([string]$Origin) {
         MaximumRedirection = 0
         Headers = @{'ngrok-skip-browser-warning'='true'}
     }
-    $schema = Invoke-RestMethod -Uri "$Origin/openapi.json" @options
-    if ($schema.info.title -ne 'Foundellect') { throw 'Unexpected application at API address.' }
     foreach ($path in $requiredPaths) {
-        if ($schema.paths.PSObject.Properties.Name -notcontains "/api/v1$path") {
-            throw "Missing $path. Restart the Foundellect backend with the updated code."
+        $method = if ($path -eq '/brief/chat/publish') { 'Post' } else { 'Get' }
+        try {
+            $null = Invoke-WebRequest -Uri "$Origin/api/v1$path" -Method $method @options
+            throw "Unexpected unsigned response for $path."
+        } catch {
+            $response = $_.Exception.Response
+            if ([int]$response.StatusCode -ne 401) { throw }
+            if ($response.Headers -is [System.Net.WebHeaderCollection]) {
+                if (!$response.Headers['X-Request-ID']) { throw }
+            } elseif (!$response.Headers.Contains('X-Request-ID')) { throw }
         }
-    }
-    try {
-        $null = Invoke-WebRequest -Uri "$Origin/api/v1/workspace" @options
-        throw 'Workspace unexpectedly accepted an unsigned request.'
-    } catch {
-        $response = $_.Exception.Response
-        if ([int]$response.StatusCode -ne 401) { throw }
-        if ($response.Headers -is [System.Net.WebHeaderCollection]) {
-            if (!$response.Headers['X-Request-ID']) { throw }
-        } elseif (!$response.Headers.Contains('X-Request-ID')) { throw }
     }
     Write-Host "Foundellect routes and unsigned request rejection checked at $Origin"
 }
@@ -38,12 +34,13 @@ Push-Location (Join-Path $root 'apps\forge-app')
 try {
     $cfg = @{}
     foreach ($line in Get-Content -LiteralPath (Join-Path $root '.env')) {
-        if ($line -match '^\s*(FORGE_APP_ID|FORGE_ENVIRONMENT_ID)\s*=\s*(.*)$') {
+        if ($line -match '^\s*(FORGE_APP_ID|FORGE_ENVIRONMENT_ID|FOUNDELLECT_REMOTE)\s*=\s*(.*)$') {
             $cfg[$Matches[1]] = $Matches[2].Trim().Trim('"').Trim("'")
         }
     }
-    $app = '0e98065d-f63b-4564-892e-a7603ed6bcff'
-    $dev = '76a648eb-875d-448f-b990-9bb2b724fce5'
+    $app = 'c85cbfe3-0d31-4c7c-b3bf-fc6090c4ab0c'
+    $dev = '4816c450-c4a0-428d-a610-22ae668bb06a'
+    if (!$Remote) { $Remote = $cfg.FOUNDELLECT_REMOTE }
     $prefix = 'ari:cloud:ecosystem::environment/'
     if ($cfg.FORGE_APP_ID -ne "ari:cloud:ecosystem::app/$app" -or
         $cfg.FORGE_ENVIRONMENT_ID -notin @("$prefix$dev","$prefix$app/$dev")) {
@@ -81,7 +78,7 @@ try {
         if ($LASTEXITCODE) { throw 'Development deployment failed.' }
     }
     if ($Upgrade) {
-        forge.cmd install --upgrade --environment development --site one-atlas-zpek.atlassian.net --product jira
+        forge.cmd install --upgrade --environment development --site geekaadarshdev.atlassian.net --product jira
         if ($LASTEXITCODE) { throw 'Development installation upgrade failed.' }
     }
 } finally {
