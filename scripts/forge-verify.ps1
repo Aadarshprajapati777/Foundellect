@@ -45,7 +45,14 @@ try {
     $expected = @("read:jira-work","write:jira-work","read:graph:issue:jira",
                   "read:graph:issue-status:jira","read:graph:pull-request:external")
     if (Compare-Object $expected $v.scopes) { throw "Deployed scopes differ from the reviewed set." }
-    Write-Host "Reviewed scopes match. Deployment time: $($v.deploymentDateTime)"
+    Write-Host "Reviewed scopes match for installed major version $($installation.appVersion)."
+    $deployments = Get-ForgeResult -Arguments @("deploy","list","-e","development")
+    $active = @($deployments | Where-Object {
+        $_.status -eq 'Success' -and $_.expiryStatus -eq 'ACTIVE' -and
+        $_.majorVersion -eq $installation.appVersion
+    } | Sort-Object createdAt -Descending)
+    if (!$active.Count) { throw "No active development deployment found for the installed major version." }
+    Write-Host "Active development deployment created: $($active[0].createdAt)"
     foreach ($group in $v.modules) {
         Write-Host "$($group.type): $($group.items.key -join ', ')"
     }

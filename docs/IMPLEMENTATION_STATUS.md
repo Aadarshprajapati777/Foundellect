@@ -64,6 +64,16 @@ Tests belong in backend/app/tests or apps/forge-app/tests, plus installed-site a
 
 ## Development deployment and installation
 
+**2026-12-22 update:** Source `43f579a`, development **2.1.0**. Forge deploy
+reported success; `deploy list` confirmed active major 2 created at
+`2026-12-22T08:25:24.646Z`. The December 15 deployment is superseded.
+Same Jira installation, up-to-date with unchanged scopes. Preflight passed
+(39 tests, UI build, authenticated lint). Isolated PostgreSQL: 31 tests passed.
+Development database at 009; unsigned public task draft POST returned 401.
+Cerebras model discovery returned 200, not an inference result. Authenticated
+UI, signed remote, AI inference, Jira writes, Graph, Rovo and MCP on this
+site still require live evidence. December 15 details below are historical.
+
 **Deployed and installed; signed-in site acceptance is still blocked.**
 Source `278c181`. Forge CLI 16.1.0, app `c85cbfe3-0d31-4c7c-b3bf-fc6090c4ab0c`,
 development environment `4816c450-c4a0-428d-a610-22ae668bb06a`.
