@@ -8,17 +8,29 @@ import psycopg
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from app.auth.forge import authenticate
 from app.memory.decisions import router as decisions
+from app.memory.graph import router as memory_graph
+from app.memory.review import router as memory_review
+from app.memory.lifecycle import router as memory_lifecycle
+from app.memory.brief import router as brief
+from app.memory.conversation import router as conversation
 from app.transaction import Transaction
+from app.workspace import router as workspace_router
 
 app = FastAPI(
     title="Foundellect", dependencies=[Depends(authenticate)],
     openapi_url=None if os.getenv("PUBLIC_REMOTE") == "true" else "/openapi.json",
 )
 app.include_router(decisions)
+app.include_router(memory_graph)
+app.include_router(memory_review)
+app.include_router(memory_lifecycle)
+app.include_router(brief)
+app.include_router(conversation)
+app.include_router(workspace_router)
 POLICY = 1
 
 
@@ -64,7 +76,7 @@ async def correlate(request: Request, call_next):
 
 @app.exception_handler(psycopg.Error)
 async def unavailable(request, error):
-    return JSONResponse({"detail": "Approval storage unavailable"}, status_code=503)
+    return JSONResponse({"detail": "Workspace storage unavailable"}, status_code=503)
 
 
 def audit(tx, row, action, comment_id=None):
@@ -85,11 +97,33 @@ def prepare(proposal: Proposal, tx: Transaction, idempotency_key: Annotated[UUID
     if row:
         audit(tx, row, "pending")
     else:
-        row = db.execute("SELECT * FROM approval WHERE workspace_id=%s AND requester=%s AND request_id=%s",
+        row = db.execute("SELECT *, expires_at <= clock_timestamp() AS expired FROM approval WHERE workspace_id=%s AND requester=%s AND request_id=%s FOR UPDATE",
                          (workspace, actor, idempotency_key)).fetchone()
         if row["digest"] != proposal.digest():
             raise HTTPException(409, "Conflicting request")
+        if row["status"] == "pending" and row["expired"]:
+            db.execute("UPDATE approval SET status='expired' WHERE id=%s", (row["id"],))
+            row["status"] = "expired"
+            audit(tx, row, "expired")
     return row
+
+
+class ApprovalEvent(BaseModel):
+    approval_id: UUID
+    action: str
+    occurred_at: AwareDatetime
+    comment_id: str | None
+
+
+@app.get("/api/v1/approvals/history", response_model=list[ApprovalEvent])
+def approval_history(issue_id: str, tx: Transaction):
+    db, workspace, actor, _ = tx
+    return db.execute("""
+        SELECT e.approval_id,e.action,e.occurred_at,e.comment_id
+        FROM approval a JOIN audit_event e ON e.approval_id=a.id AND e.workspace_id=a.workspace_id
+        WHERE a.workspace_id=%s AND a.requester=%s AND e.actor=%s AND a.payload->>'issue_id'=%s
+        ORDER BY e.occurred_at DESC,e.id DESC LIMIT 30
+    """, (workspace, actor, actor, issue_id)).fetchall()
 
 
 @app.post("/api/v1/approvals/{approval_id}", response_model=Receipt)

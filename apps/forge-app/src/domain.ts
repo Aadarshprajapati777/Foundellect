@@ -36,12 +36,37 @@ export type Evidence<T> = {
   items: T[];
   warning?: string;
 };
-export type Blockers = Evidence<{ id: string; title: string; status?: string }>;
+export type Blockers = Evidence<{ id: string; key?: string; title: string; status?: string; source?: "Jira issue links" | "Teamwork Graph" }> & {
+  source?: "Jira issue links" | "Teamwork Graph and Jira issue links";
+};
 export type PullRequests = Evidence<{ id: string; title: string }>;
 export type Report = {
   target: string; checked: string; work: Work[]; more: boolean;
   graph?: Blockers; changes?: PullRequests; recommendation?: string
 };
+
+export type FounderReport = {
+  window: "daily" | "weekly";
+  checked: string;
+  project: string;
+  shipped: Work[];
+  slipped: Work[];
+  blocked: Work[];
+  needsAttention: Work[];
+  onTrack: Work[];
+  more: boolean;
+  inspected: number;
+};
+
+export function buildFounderReport(project:string, window:"daily"|"weekly", open:Work[], done:Work[], more:boolean, checked:string): FounderReport {
+  const shipped = [...done].sort((a,b)=>b.updated.localeCompare(a.updated));
+  const slipped = open.filter(w=>w.signals.includes("Past due"));
+  const blocked = open.filter(w=>w.signals.includes("Marked blocked"));
+  const seen = new Set<string>();
+  const needsAttention = [...slipped, ...blocked].filter(w => (seen.has(w.key) ? false : (seen.add(w.key), true)));
+  const onTrack = open.filter(w=>w.signals.length === 0);
+  return {window, checked, project, shipped, slipped, blocked, needsAttention, onTrack, more, inspected: open.length + done.length};
+}
 
 export function recommend(work:Work, graph:Blockers) {
   if (work.signals.length) {
@@ -50,6 +75,7 @@ export function recommend(work:Work, graph:Blockers) {
   if (graph.items.length) {
     return "Check whether the linked work still needs to finish first. A blocking link can remain after work is done.";
   }
+  if (graph.warning) return "The dependency check is incomplete. Confirm blockers with the owner before relying on the delivery date.";
   return "No overdue date or Blocked status found. Confirm any dependencies that are not recorded in Jira.";
 }
 export type Preview = { id: string; issue: string; updated: string; issue_id: string; comment: string };

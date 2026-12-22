@@ -17,6 +17,17 @@ class Identity(BaseModel):
     actor: str = Field(min_length=1)
 
 
+def environment_matches(app_id: str, configured: str, received: str) -> bool:
+    """Accept the short local ARI and the app-qualified FIT for the same app only."""
+    prefix = "ari:cloud:ecosystem::environment/"
+    if not configured.startswith(prefix):
+        return received == configured
+    app_key = str(UUID(app_id.removeprefix("ari:cloud:ecosystem::app/")))
+    env_key = str(UUID(configured.rsplit("/", 1)[-1]))
+    allowed = {prefix + env_key, f"{prefix}{app_key}/{env_key}"}
+    return configured in allowed and received in allowed
+
+
 def authenticate(token: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer())]) -> Identity:
     app_id = os.getenv("FORGE_APP_ID")
     environment = os.getenv("FORGE_ENVIRONMENT_ID")
@@ -30,14 +41,16 @@ def authenticate(token: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBear
         )
         app = claims["app"]
         site = claims["context"]["cloudId"]
-        if app["id"] != app_id or app["environment"]["id"] != environment:
+        if app["id"] != app_id or not environment_matches(app_id, environment, app["environment"]["id"]):
+            raise ValueError
+        if app.get("installationId", app["installation"]["id"]) != app["installation"]["id"]:
             raise ValueError
         if not any(c["name"] == "jira" and c.get("cloudId") == site
                    for c in app["installation"]["contexts"]):
             raise ValueError
-        return Identity(environment=app["environment"]["id"], installation=app["installation"]["id"],
+        return Identity(environment=environment, installation=app["installation"]["id"],
                         site=site, actor=claims["principal"])
     except jwt.PyJWKClientConnectionError:
         raise HTTPException(503, "Forge verification unavailable") from None
-    except (jwt.PyJWTError, KeyError, TypeError, ValueError):
+    except (jwt.PyJWTError, KeyError, TypeError, ValueError, AttributeError):
         raise HTTPException(401, "Invalid Forge user invocation") from None

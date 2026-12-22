@@ -34,7 +34,7 @@ export function Ask({target,disabled}:{target:string;disabled:boolean}) {
       disabled={opening || disabled} onChange={e=>setQuestion(e.target.value)}/>
     <div className="controls">
       <Button type="submit" isDisabled={!question.trim() || opening || disabled}>
-        {opening ? "Opening Rovo…" : "Ask in Rovo"}
+        {opening ? "Opening Rovo..." : "Ask in Rovo"}
       </Button>
       <small>Read-only review &middot; No changes to Jira</small>
     </div>

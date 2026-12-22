@@ -1,10 +1,10 @@
-# Foundellect
+# Foundellect (Pathayo direction)
 
-An AI operating partner for startup founders, built on Atlassian Forge.
+An AI project manager for founders, built on Atlassian Forge.
 
-Start with [the specification](SRS.md), [delivery matrix](docs/IMPLEMENTATION_STATUS.md)
-and [platform decisions](docs/decisions/platform.md). The first release gate is
-an installed Jira workflow with permission-filtered evidence and an approved change.
+Founders talk in plain English. Foundellect turns product context and real engineering signals into clear status, risks, next steps, and approval-gated actions. The long-term loop is: meeting/context capture -> memory -> task assignment -> check-ins -> execution tracking -> founder reports.
+
+Start with [the product vision](docs/PRODUCT_VISION.md), [the specification](SRS.md), [delivery matrix](docs/IMPLEMENTATION_STATUS.md), and [platform decisions](docs/decisions/platform.md). The first release gate is an installed Jira workflow with permission-filtered evidence and an approved change.
 
 ## Local development
 
@@ -171,4 +171,44 @@ copies credentials or registers, deploys or installs anything. Set
 `FOUNDELLECT_REMOTE` to the actual remote HTTPS origin, not the Jira site URL.
 
 For a fresh checkout install the supported Node version and Forge CLI 16.1.0
-first. With the CLI on your PATH, use `npm run preflight` from `apps/forge-app`.
+first. Foundellect is already registered; keep the issued app ARI and do not
+repeat registration to fix a lint failure. The committed manifest is
+environment-based: supply that same ARI as `FORGE_APP_ID`. With the CLI on
+your PATH, use `npm run preflight` from `apps/forge-app`. The preflight does
+not register, deploy, install, modify the manifest or approve any lint
+findings.
+## Founder conversation
+
+Run the normal Compose migration and bootstrap through revision 006 before deploying this Forge build. Existing installations need the new table grants. On Founder home, select **Start or resume conversation**. The first message seeds a private conversation from any existing guided answers. Later edits to the guided form stay separate.
+
+Local mode works without a key. Try “We are building digital menus. We serve cafes. We launch Friday. Success means five pilots.” Use the field selector for exact answers or corrections. All turns are stored privately per author and site. The UI shows the ten latest exchanges. Review the four quotes and choose **Confirm and share** to write them to workspace memory. Sharing updates this author's prior facts and retains history. It does not post to Jira.
+
+For optional AI extraction, set `FOUNDER_AI_KEY` and `FOUNDER_AI_MODEL` in the backend Compose environment to a Groq key and a model supporting JSON object responses. Recreate the API service. Keep credentials out of the Forge UI. Only opted-in free-text requests send the new message, current answers and previous question to Groq. Exact field edits run locally. The backend rejects unsupported quotes and falls back to local extraction on provider errors. The follow-up question is chosen by application rules.
+## Workspace setup
+
+Apply migration 007 and the bootstrap grants before deploying the corresponding Forge build. On Founder home expand **Settings, team and connections** to find your site and account IDs. Set `WORKSPACE_OWNERS=<site-id>=<account-id>` in the backend environment and recreate the API container. Use comma-separated pairs without spaces for multiple sites. Only the configured account can activate a workspace. Activation persists the owner in the database. Changing the variable later does not transfer ownership.
+
+Save a company and timezone, then optionally map one Jira project. Saved settings resume on reload. The project shortcut checks the viewer's Jira permissions. The timezone is saved for scheduling and existing date checks still use UTC. The connection panel checks the signed backend, database and Jira project search. Groq status reflects configuration only.
+
+Owners can invite admins or members. Admins can edit settings and manage ordinary members. Invitations use the account ID shown on the recipient's settings screen, expire in seven days and appear on Founder home without sending email. Recipients can accept or decline. Removal revokes workspace access without changing Jira permissions. To change a role, remove the seat and invite the account again.
+
+Until activation, shared facts retain the existing site-wide behavior. Activation limits shared memory reads, writes and publication to the owner and accepted accounts, including access to existing workspace facts. Private drafts, chats and issue decisions remain author-scoped. Workspace membership does not grant access to restricted Jira projects.
+## Continuous issue memory
+
+Apply migration 008 with the bootstrap grants and deploy the backend and Forge build together. On the issue panel, open **Issue memory** to add an independent note, revise your own note, search or include prior versions. **Review a conversation or meeting** accepts manually pasted, authorized excerpts. Select the source and a reference that identifies the conversation. Include only material appropriate for the Jira issue's audience. Approval publishes selected quotes and metadata to workspace memory. Unselected quotes are discarded. A new quote can replace a visible active claim of the same kind by its author. The original stays in history.
+
+The extraction API changed. POST /api/v1/memory/extract now creates a private review. GET /api/v1/memory/reviews lists pending drafts for an issue. POST /api/v1/memory/reviews/{id} confirms selected indices or discards the draft with an empty selection. Drafts expire after 30 days. The author's next queue read or extraction clears expired candidate text. There is no scheduled purge yet. Source offsets are zero-based with an exclusive end in the trimmed excerpt. Dates without precise times remain evidence text. Groq is opt-in and uses the founder model settings. Pasted excerpts do not establish live Slack or meeting access.
+
+Search checks Jira access in Forge and filters by workspace, issue key and issue ID before ranking up to 1,000 recent records. Local concept vectors use hashed terms and a small synonym dictionary. Set MEMORY_EMBED_URL and MEMORY_EMBED_MODEL only for an approved self-hosted embeddings service accepting OpenAI-style input arrays. That service receives published fact text and search queries. Version the model name when changing weights. POST /api/v1/memory/backfill indexes up to 50 records per call for the signed author. Repeat until indexed is zero. If the configured model is unavailable, approved facts stay searchable by keyword. Run backfill once the provider recovers. Issue search places up to eight related active facts after direct results using at most two links through shared entities within the permitted issue. Draft similarity warnings always use local vectors.
+
+The signed backend supports GET /api/v1/memory/export with issue, issue_id and offset for an author's own issue facts, 100 per page. POST /api/v1/memory/facts/{id}/remove requires the issue, issue_id and confirmed=true. It clears the author's selected fact content, vectors and edges, leaving opaque replay and audit records, timestamps and version links. This does not remove separate source documents, backups or private conversations. Use **Export my issue facts** or **Remove my fact** in Issue memory. The same issue ID is required when reviewing or discarding an extracted draft. The latest preview opens first, even with more than five drafts.
+
+
+## Verify the Jira development build on Windows
+
+1. In the repository root, restart the previous local runner using Ctrl+C in its own terminal followed by `.\.venv\Scripts\python.exe scripts\run-local.py`. This applies migrations and starts the API. Leave it running.
+2. Keep the approved HTTPS tunnel open. For a new development tunnel run `ngrok http http://127.0.0.1:8010 --inspect=false` in a separate terminal. Leave request inspection disabled to protect Forge tokens.
+3. In a PowerShell terminal signed in to Forge run `.\scripts\verify-development.ps1`. This checks the local and tunneled routes, unsigned request rejection, tests, build, Forge identity and lint. An operator-managed HTTPS origin can be specified with `-Remote https://your-api.example` instead of local ngrok discovery. Only use an origin you control.
+4. Append `-Deploy` to publish to Foundellect development. If Forge reports that installation changes are required, rerun with `-Upgrade` and review the grants for the development Jira site. A changed tunnel origin requires a new deployment.
+5. Reload Founder home and open **Settings, team and connections**. Verify the signed account, site and connection. Confirm the intended owner before adding the displayed WORKSPACE_OWNERS entry to .env and restarting the API. Preserve other configured owners.
+6. Test on a permitted development issue. Prepare and reject a comment and check your history. Verify a private decision survives refresh. Complete the guided brief and inspect the sharing confirmation. Preview a permitted excerpt, check its quotes and share only approved details. Search, export and remove a test fact. Check visibility with a second invited user and after revocation. A successful unsigned probe alone does not verify the signed flow.

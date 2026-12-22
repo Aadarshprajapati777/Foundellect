@@ -1,6 +1,7 @@
 # Requirements and acceptance map
 
-Source: SRS.md v2.0. U = unstarted, P = partial, B = blocked, C = complete
+Source: SRS.md v2.0. U = unstarted, P = partial, B = blocked, C = complete.
+Product direction: see `docs/PRODUCT_VISION.md` (Pathayo-style AI project manager loop; current repo implements the Forge/Jira evidence slice).
 only after section 20.4. Paths are design targets, not a list of available APIs.
 Backend service paths relative to backend/app/services; routes under /api/v1.
 Forge paths relative to apps/forge-app/src; screens under static/Foundellect-ui/src.
@@ -42,6 +43,9 @@ Tests belong in backend/app/tests or apps/forge-app/tests, plus installed-site a
 |032|P|auth/forge, alembic/versions/001_approvals|POST approvals|Preview|cross-tenant denial|
 |033|U|workflows|POST automations/{id}/pause|Agents|paused run|
 |034|U|analytics|GET usage|Settings|unknown cost|
+|035|P|memory/graph, alembic/004_memory_graph|POST memory/facts, GET memory/facts|Memory graph foundation|per-workspace ingest/dedupe/supersession|
+|036|P|memory/graph|GET memory/search|Memory graph foundation|hybrid text+confidence+recency (no pgvector cosine yet)|
+|037|P|memory/graph|POST memory/extract|Memory graph foundation|deterministic extractor fallback (no LLM)|
 
 ## Codegeist acceptance
 
@@ -130,6 +134,7 @@ and a request ID. The public backend was not stopped. Tests use local
 signing keys, not a genuine Forge invocation. Still pending: live remote
 outage handling in Forge, Jira permission denial, and authenticated comment
 creation/readback, expiry and replay checks.
+Stage 0 installed-site acceptance: **partially unblocked**. Existing development app/environment is deployed (no new app registration). Remaining gates: live admin confirmation of Jira/Teamwork Graph grants, Rovo tool execution/citations proof, external MCP OAuth client proof, and repeatable demo data with real blocker/PR graph evidence. No bonus claims.
 
 ## First increment - local verification only
 
@@ -151,9 +156,15 @@ creation/readback, expiry and replay checks.
   before preparing the preview. Missing issue history, additional
   write operations, build state, objectives and broader health scoring.
 - FR-010: adapter tests cover same-site relationships, empty results, partial
-  rate limits and malformed responses. Live query shapes and grants unverified.
-- FR-011 to 012: two read actions and one skill declared. No live invocation,
-  automation support, third-party client proof or agent write path yet.
+  rate limits, transient PERMISSION_RATE_LIMITED/temporary-unavailable responses,
+  malformed responses and GraphQL validation errors. Development deploy verified
+  real Graph API calls for EO-5/CLSD-2: blocker query schema fixed (`summary`)
+  and both hierarchy/linked-PR queries returned HTTP 200 success/empty results.
+  Still need a real issue with visible blocker/PR relationships and admin grant confirmation.
+- FR-011 to 012: two read actions, one skill, one Rovo agent and one MCP module
+  declared. Rovo action identity handling fixed for standard Forge `principal.accountId`
+  context and deployed. Still need live Rovo chat/tool execution proof, admin-enabled
+  external MCP OAuth client proof, and no agent write path.
 - FR-013 to 014: one private decision thread per author and Jira issue.
   Migration 003, append-only versions, rationale, source key/ID and version
   time, read/write audit, tenant and author RLS, stale version rejection and
@@ -178,6 +189,21 @@ creation/readback, expiry and replay checks.
   to the account-bound ngrok development domain.
 - Unstarted rows remain sequenced behind the installed launch-risk workflow
   (SRS 23.3). No simulated data or substitute service in the application.
+
+- Memory graph foundation (2026-12-17): Postgres migration 004 applied in the
+  local Docker stack (migrate exited 0, API healthy on `127.0.0.1:8010`). New
+  endpoints mounted: `POST/GET /api/v1/memory/facts`, `GET /api/v1/memory/search`,
+  `POST /api/v1/memory/extract`. Verified by 9 passing backend tests including
+  ingest idempotent dedupe, subject+predicate supersession, hybrid text+recency+
+  confidence search, tenant isolation, and RLS no-context visibility. Limits:
+  per-workspace (not per-actor private like decisions), no pgvector extension /
+  cosine similarity yet (`embedding` column reserved), deterministic rule-based
+  extractor fallback (no LLM).
+- Forge wiring (code-level, not live-verified): `invokeRemote` resolvers
+  (`memoryFacts`, `saveMemoryFact`) and an issue-view "Memory facts" panel were
+  added; they call the configured Foundellect backend remote and preserve Jira
+  issue access checks. Not deployed/verified end-to-end against a reachable
+  backend remote in this session.
 
 ### Platform gates
 

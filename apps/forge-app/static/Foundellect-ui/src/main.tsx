@@ -5,7 +5,12 @@ import { createRoot } from "react-dom/client";
 import type { Preview, Report, Work } from "../../../src/domain";
 import { Ask } from "./Ask";
 import { Home } from "./Home";
+import { Brief } from "./Brief";
+import { Workspace } from "./Workspace";
+import { ApprovalHistory } from "./ApprovalHistory";
 import { Decisions } from "./Decisions";
+import { FounderReportCard } from "./FounderReport";
+import { MemoryFacts } from "./MemoryFacts";
 import { request } from "./bridge";
 import "./style.css";
 
@@ -20,7 +25,7 @@ const outcomes:Record<string,string> = {
 
 function Source({work}:{work:Work}) {
   return <button className="link" onClick={() => router.open(`/browse/${work.key}`)}>
-    {work.key} &nearr;
+    {work.key} ↗
   </button>;
 }
 
@@ -102,7 +107,8 @@ function App() {
         <Button type="submit" appearance="primary" isDisabled={locked || !key.trim()}>Review</Button>
       </div>
     </form>}
-    <div role="status">{busy ? "Working…" : notice && <p className="notice">{notice}</p>}</div>
+    <div role="status">{busy ? "Working..." : notice && <p className="notice">{notice}</p>}</div>
+    {globalPage && !report && <><Workspace review={review}/><Brief/></>}
     {globalPage && !report && !busy && <Home review={review}/>}
     {report && <>
       <Ask target={report.target} disabled={locked}/>
@@ -120,6 +126,7 @@ function App() {
           <strong>{w.title}</strong>
           {w.signals.length > 0 && <span>{w.signals.join(" / ")}</span>}
         </button>)}
+        <FounderReportCard project={report.target} review={review}/>
       </> : work && <>
         {project && <button className="link" disabled={locked} onClick={()=>review(project)}>View {project} project</button>}
         <section>
@@ -132,17 +139,20 @@ function App() {
           </details>
         </section>
         <h3>What could hold this up?</h3>
-        <div className="meta">Teamwork Graph &middot; Linked as blocking {work.key}</div>
+        <div className="meta">{report.graph.source ?? "Teamwork Graph"} &middot; Linked as blocking {work.key}</div>
+        {report.graph.source && !report.graph.items.length &&
+          <p>No visible Jira links labeled “blocked by”. Other dependencies may exist.</p>}
         {report.graph.warning && <p className="notice">{report.graph.warning}</p>}
-        {!report.graph.items.length && !report.graph.warning &&
+        {!report.graph.source && !report.graph.items.length && !report.graph.warning &&
           <p>No visible blocking links. Some relationships may be hidden by permissions.</p>}
         {report.graph.items.map(item => <p key={item.id}>
-          <button className="link" disabled={locked} onClick={()=>review(item.id)}>{item.title}</button>
+            <button className="link" disabled={locked} onClick={()=>review(item.id)}>{item.key && item.key+" · "}{item.title}</button>
           {" "}&middot; {item.status ?? "Status unknown"} (Jira ID {item.id})
         </p>)}
         {report.changes && <details>
           <summary>Related code changes ({report.changes.items.length} visible)</summary>
-          <p>Teamwork Graph links these changes to {work.key}. Release status is not verified.</p>
+          {report.changes.items.length > 0 && <p>Teamwork Graph links these changes to {work.key}. Release status is not verified.</p>}
+          {!report.changes.items.length && !report.changes.warning && <p>No linked pull requests visible in Teamwork Graph.</p>}
           {report.changes.warning && <p className="notice">{report.changes.warning}</p>}
           {report.changes.items.map(change => <p key={change.id}>
             {change.title}<small>{change.id}</small>
@@ -160,7 +170,9 @@ function App() {
           </div>
         </section> : <Button isDisabled={busy} onClick={()=>run<Preview>("prepare",
           {key:work.key,id:work.id,updated:work.updated,requestId:crypto.randomUUID()},setPreview)}>Preview a follow-up</Button>}
+        <ApprovalHistory key={"audit-"+work.id} id={work.id}/>
         <Decisions key={work.id} work={work}/>
+        <MemoryFacts key={work.id+work.updated} issueKey={work.key} issueId={work.id} updated={work.updated}/>
       </>}
     </>}
   </main>;

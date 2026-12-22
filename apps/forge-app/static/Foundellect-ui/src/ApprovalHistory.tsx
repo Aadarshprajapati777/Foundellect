@@ -1,0 +1,31 @@
+import {useState} from "react";
+import Button from "@atlaskit/button/new";
+import {request} from "./bridge";
+import type {approvalHistory} from "../../../src/resolvers/approval";
+
+export function ApprovalHistory({id}:{id:string}) {
+  const [events,setEvents] = useState<Awaited<ReturnType<typeof approvalHistory>>>([]);
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState("");
+  async function refresh() {
+    setBusy(true);setEvents([]);setError("");
+    try {
+      const result = await request<typeof events>("approvalHistory",{id});
+      if ("error" in result) setError(result.error);
+      else setEvents(result.data);
+    } catch {setError("Could not check approval history.");}
+    finally {setBusy(false);}
+  }
+  return <details onToggle={e=>{if(e.currentTarget.open && !busy) void refresh();}}>
+    <summary>My follow-up history</summary>
+    <p>Latest 30 events. Check Jira before retrying an uncertain or unfinished post.</p>
+    <Button isDisabled={busy} onClick={refresh}>Refresh history</Button>
+    <p role="status">{busy ? "Checking history…" : error || (!events.length ? "No follow-up events yet." : "")}</p>
+    {events.map(e=><p key={e.approval_id+e.action}>
+      <strong>{e.action === "pending" ? "Preview created" : e.action}</strong>
+      {" · "}{new Date(e.occurred_at).toLocaleString()} · {e.approval_id.slice(0,8)}
+      {e.comment_id && " · Jira comment "+e.comment_id}
+    </p>)}
+  </details>;
+}
+

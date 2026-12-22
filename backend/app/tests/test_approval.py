@@ -89,6 +89,12 @@ def test_approval_is_single_use_and_isolated(signed, database):
     decision["comment_id"] = "10123"
     result = client.post(path, headers=headers, json=decision).json()
     assert result["status"] == "succeeded" and result["comment_id"] == "10123"
+    history = route + "/history?issue_id=101"
+    events = client.get(history, headers=headers).json()
+    assert events[0]["comment_id"] == "10123"
+    assert {event["approval_id"] for event in events} == {created.json()["id"]}
+    assert client.get(history, headers=signed("other")).json() == []
+    assert client.get(history+"0", headers=headers).json() == []
     assert client.post(path, headers=headers, json=decision).status_code == 409
     with psycopg.connect(database) as db:
         assert db.execute("SELECT count(*) FROM approval").fetchone()[0] == 0
@@ -175,3 +181,34 @@ def test_decision_versions_are_private_and_immutable(signed, database):
     assert client.get(path, headers=signed(), params={"issue_id": "103"}).json() == []
     assert client.post(path, headers=signed(), json={**body, "actor": "other"}).status_code == 422
     assert client.post(path, headers=signed(), json={**body, "statement": "  "}).status_code == 422
+
+
+def test_forge_environment_aliases():
+    key, env = str(uuid4()), str(uuid4())
+    app_id = "ari:cloud:ecosystem::app/"+key
+    prefix = "ari:cloud:ecosystem::environment/"
+    short, full = prefix+env, prefix+key+"/"+env
+    assert forge.environment_matches(app_id, short, full)
+    assert forge.environment_matches(app_id, full, short)
+    assert not forge.environment_matches(app_id, short, prefix+str(uuid4())+"/"+env)
+    assert not forge.environment_matches(app_id, full, prefix+str(uuid4()))
+
+
+def test_signed_environment_variants_share_one_history(signed, database, monkeypatch):
+    key, env, cloud = str(uuid4()), str(uuid4()), str(uuid4())
+    app_id = "ari:cloud:ecosystem::app/"+key
+    prefix = "ari:cloud:ecosystem::environment/"
+    monkeypatch.setenv("FORGE_APP_ID", app_id)
+    monkeypatch.setenv("FORGE_ENVIRONMENT_ID", prefix+env)
+
+    def identity(environment, installation="install"):
+        return signed(cloud=cloud, aud=app_id, app={
+            "id": app_id, "environment": {"id": environment}, "installationId": installation,
+            "installation": {"id": "install", "contexts": [{"name": "jira", "cloudId": cloud}]}})
+
+    created = client.post(route, headers=identity(prefix+env), json=proposal).json()
+    path = route + "/history?issue_id=101"
+    full = prefix+key+"/"+env
+    assert client.get(path, headers=identity(full)).json()[0]["approval_id"] == created["id"]
+    assert client.get(path, headers=identity(full, "another")).status_code == 401
+    assert client.get(path, headers=identity(prefix+str(uuid4())+"/"+env)).status_code == 401
