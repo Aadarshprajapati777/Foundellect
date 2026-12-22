@@ -11,10 +11,12 @@ import { Conflict, decisionHistory, saveDecision } from "./resolvers/decisions";
 import { AccessError, founderReport, inspect, overview } from "./resolvers/jira";
 import { memoryFacts, saveMemoryFact, reviewMemory, reviewQueue, personalMemory } from "./resolvers/memory";
 import { actionIdentity, IdentityError } from "./rovo/context";
+import { connector, ConnectorError } from "./resolvers/connectors";
 
 const identity = z.object({cloudId:z.uuid(),accountId:z.string().min(1)});
 const resolver = new Resolver();
 const operations = {
+  connector,
   approvalHistory,
   readWorkspace,
   changeWorkspace,
@@ -46,6 +48,9 @@ for (const [name, run] of Object.entries(operations)) {
     try {
       return {data:await run(payload,who.data.cloudId,who.data.accountId)};
     } catch (error) {
+      if (error instanceof ConnectorError) return {error:error.message};
+      if (name==="connector" && !(error instanceof StaleReview))
+        return {error:"Connector request unconfirmed. Check provider activity before retrying."};
       if (error instanceof TaskError) return {error:error.message};
       if (name==="draftTask" && !(error instanceof StaleReview))
         return {error:"AI draft unavailable. Check Cerebras configuration or fill in the task manually."};
@@ -104,13 +109,13 @@ async function runAction(tool:string, input:unknown, context:unknown, readKey:(v
 
 async function readTool(tool:string,key:string,context:unknown) {
   const {installation,invocationId} = getAppContext();
-  const {cloudId,accountId} = actionIdentity(context,installation?.contexts ?? []);
+  const {cloudId} = actionIdentity(context,installation?.contexts ?? []);
   let outcome = "failed";
   try {
     const report = await inspect(key,cloudId,{invocationId,operation:tool});
     outcome = "read";
     return report;
   } finally {
-    console.info(JSON.stringify({tool,cloudId,accountId,target:key,outcome,invocationId}));
+    console.info(JSON.stringify({tool,outcome,invocationId}));
   }
 }

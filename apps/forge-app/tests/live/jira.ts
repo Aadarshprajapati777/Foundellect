@@ -75,6 +75,8 @@ async function verifyIssue(frame:Frame, item:z.infer<typeof issue>, dependency?:
   const content=await card.first().innerText({timeout:10000});
   const matches = content.includes(`${item.key} `) && content.includes(item.fields.status.name);
   result("Issue panel matches Jira key, summary and status",matches);
+  const score=await frame.getByRole("progressbar",{name:"Execution evidence score"}).getAttribute("value",{timeout:5000});
+  result("Issue panel rendered a bounded execution score",score!==null && /^\d+$/.test(score) && Number(score)<=100);
   const link=frame.getByRole("button").filter({hasText:blocker}).first();
   result("Issue evidence returned the expected blocker title and Jira ID",
     !!dependency && await link.isVisible() &&
@@ -142,7 +144,8 @@ async function inspectSite(page:Page):Promise<Item|undefined> {
       await panel.getByRole("button",{name:"Ask in Rovo",exact:true}).click();
       const opened=await until(async()=>await panel.getByText(/Continue in Rovo/).isVisible() || undefined,20);
       result("Rovo bridge acknowledged the chat request (not proof of tool execution)",!!opened);
-      if (opened) await confirm("Check the agent name, issue citations and answer yourself. Continue?");
+      if (opened) result("Operator confirmed Founder Copilot tool execution and matching citations",
+        await confirm("Only confirm if Founder Copilot ran Get issue context and cited the correct blocker and source."));
     }
     if (guided) await reviewComment(page,panel,item);
   }

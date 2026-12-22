@@ -173,7 +173,7 @@ export function Home({review,busy,notice}:Props) {
           {tab==="Approvals" && delivery && <ReviewQueue work={work} offset={offset} resume={id=>{
             setIssue(id);setResume(true);setTab("Meetings");
           }}/>}
-          <p>{tab==="Meetings" ? "Paste an authorized transcript to extract decisions, commitments and risks. No bot will join the call." :
+          <p>{tab==="Meetings" ? "Choose an issue to import meeting notes, request a recording bot or check in with its assignee. External actions require approval." :
             tab==="Approvals" ? "Review your comment and subtask approvals for a Jira issue." : "Find decisions and commitments attached to a Jira issue."}</p>
           <label>Choose the Jira issue for this work
             <select className="issuePick" value={selected?.id ?? ""} onChange={e=>{setResume(false);setIssue(e.target.value);}}>

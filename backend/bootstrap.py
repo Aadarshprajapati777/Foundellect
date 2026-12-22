@@ -25,6 +25,7 @@ def main():
         db.execute("GRANT USAGE ON SCHEMA public TO foundellect_api")
         db.execute("GRANT SELECT, INSERT ON workspace, audit_event, decision_version, founder_brief, founder_turn TO foundellect_api")
         db.execute("GRANT SELECT, INSERT, UPDATE ON approval TO foundellect_api")
+        db.execute("GRANT SELECT, INSERT, UPDATE ON connector_action TO foundellect_api")
         db.execute("GRANT SELECT, INSERT, UPDATE ON workspace_profile, workspace_seat TO foundellect_api")
         db.execute("GRANT SELECT, INSERT, UPDATE ON memory_entity, memory_fact, memory_edge TO foundellect_api")
         db.execute("GRANT SELECT, INSERT, UPDATE ON memory_review, memory_batch TO foundellect_api")

@@ -20,6 +20,9 @@ test("MCP evidence needs the right target, issue ID, key, title and status",()=>
     work:[{key:item.key,id:item.id,title:launch,status:"Open"}]};
   assert.equal(matchesToolResult(report,"FTEST",item),true);
   assert.equal(matchesToolResult(report,item.key,item),false);
+  const scored={...report,target:item.key,execution:{score:45,possible:100,factors:[{points:20},{points:25}]}};
+  assert.equal(matchesToolResult(scored,item.key,item),true);
+  assert.equal(matchesToolResult({...scored,execution:{...scored.execution,score:90}},item.key,item),false);
   assert.equal(matchesToolResult({...report,work:[]},"FTEST",item),false);
   for (const change of [{id:"101"},{key:"FTEST-9"},{title:blocker},{status:"Done"}]) {
     assert.equal(matchesToolResult({...report,work:[{...report.work[0],...change}]},"FTEST",item),false);

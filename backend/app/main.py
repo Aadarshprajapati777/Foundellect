@@ -11,6 +11,7 @@ from psycopg.types.json import Jsonb
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from app.auth.forge import authenticate
+from app.connectors import router as connectors
 from app.membership import require_member
 from app.memory.decisions import router as decisions
 from app.memory.graph import router as memory_graph
@@ -32,6 +33,7 @@ app.include_router(memory_lifecycle)
 app.include_router(brief)
 app.include_router(conversation)
 app.include_router(workspace_router)
+app.include_router(connectors)
 POLICY = 1
 
 

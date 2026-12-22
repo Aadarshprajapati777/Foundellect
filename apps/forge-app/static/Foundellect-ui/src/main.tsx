@@ -142,6 +142,16 @@ function App() {
             <p>Updated {time(work.updated)}. Priority: {work.priority ?? "Unknown"}. Due dates checked in UTC.</p>
           </details>
         </section>
+        {report.execution && <section>
+          <div className="eyebrow">Execution evidence</div>
+          <h2>{report.execution.score} / 100</h2>
+          <progress aria-label="Execution evidence score" max={100} value={report.execution.score}/>
+          <p>{report.execution.meaning}</p>
+          <details><summary>Score breakdown &middot; {report.execution.possible} possible points</summary>
+            {report.execution.factors.map(f=><p key={f.label}>+{f.points} &middot; {f.label}</p>)}
+            {report.execution.unknown.map(reason=><p key={reason}>Unknown &middot; {reason}</p>)}
+          </details>
+        </section>}
         {!!report.children?.length && <section>
           <div className="eyebrow">Delivery progress</div>
           <h3>{report.children.filter(item=>item.done).length} of {report.children.length} visible subtasks done</h3>
@@ -161,13 +171,33 @@ function App() {
           {" "}&middot; {item.status ?? "Status unknown"} (Jira ID {item.id})
           {item.open===true ? " · Open dependency" : item.open===false ? " · Done category" : " · Verify impact"}
         </p>)}
-        {report.changes && <details>
+        {report.requests && (!!report.requests.items.length || report.requests.warning) && <section>
+          <div className="eyebrow">Jira Service Management</div>
+          <h3>Linked service work</h3>
+          {report.requests.warning && <p>{report.requests.warning}</p>}
+          {report.requests.items.map(item=><p key={item.key}>
+            <button className="link" disabled={locked} onClick={()=>review(item.key)}>{item.key}</button>
+            {" "}&middot; {item.status}
+          </p>)}
+        </section>}
+        {report.references && (!!report.references.items.length || report.references.warning) && <section>
+          <div className="eyebrow">Linked sources in Jira</div>
+          <p>These are references, not verified page contents or release evidence.</p>
+          {report.references.warning && <p>{report.references.warning}</p>}
+          {report.references.items.map(ref=><p key={ref.url}>
+            <button className="link" onClick={()=>router.open(ref.url)}>{ref.kind} &middot; {ref.url}</button>
+          </p>)}
+        </section>}
+        {report.changes && <details open={!!report.changes.items.length}>
           <summary>Related code changes ({report.changes.items.length} visible)</summary>
           {report.changes.items.length > 0 && <p>Teamwork Graph links these changes to {work.key}. Release status is not verified.</p>}
           {!report.changes.items.length && !report.changes.warning && <p>No linked pull requests visible in Teamwork Graph.</p>}
           {report.changes.warning && <p className="notice">{report.changes.warning}</p>}
           {report.changes.items.map(change => <p key={change.id}>
-            {change.title}<small>{change.id}</small>
+            {change.link ? <button className="link" onClick={()=>router.open(change.link!.url)}>{change.link.kind} / {change.title}</button> : change.title}
+            <small>{change.status || "Status unavailable"} {change.lastUpdatedAt && ` / Updated ${time(change.lastUpdatedAt)}`}</small>
+            {!!change.reviewers?.length && <small>Reviews: {change.reviewers.map(r=>r.approvalStatus || "Unknown").join(", ")}</small>}
+            <small>{change.id}</small>
           </p>)}
         </details>}
         <h3>Suggested next step</h3>

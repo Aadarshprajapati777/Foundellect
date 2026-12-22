@@ -75,6 +75,9 @@ body:has(.studio) {background:#090a0d}
 .pmStrip div {flex:1;min-width:150px}
 .issuePick {display:block;width:100%;margin-top:8px}
 .studio .notice {border-left:3px solid #ffb180}
+.studio .provider {padding:16px;border:1px solid var(--line);border-radius:10px;margin:12px 0}
+.provider summary {margin-bottom:10px}
+.provider input:not([type=checkbox]) {display:block;width:100%;margin-top:6px}
 .studio .myMessage {margin-left:auto;width:fit-content;max-width:85%;background:#1e3530;border-radius:14px 14px 2px 14px;padding:10px 16px}
 .studio .memoryReview summary,.studio .workspace summary {color:var(--mint)}
 .studio .workspace legend {color:white}

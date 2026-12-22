@@ -4,6 +4,7 @@ import { assess, buildFounderReport, childWork, deliveryBrief, issue, issueId, i
 import { blockers, pullRequests } from "../teamwork-graph/blockers";
 import { issueBlockers, withDependencies } from "../teamwork-graph/links";
 import { projectPage, summarize } from "../overview";
+import { execution, reference, type Reference } from "../execution";
 
 const fields = ["summary", "status", "assignee", "priority", "duedate", "updated", "issuetype"];
 export class AccessError extends Error {}
@@ -35,6 +36,40 @@ export async function canComment(key: string) {
   if ((await read(response)).permissions?.ADD_COMMENTS?.havePermission !== true) throw new AccessError();
 }
 
+async function serviceRequests(key:string) {
+  try {
+    const response=await api.asUser().requestJira(route`/rest/api/3/search/jql`,{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({fields:["project","status"],maxResults:50,
+        jql:`issue in linkedIssues("${issueKey.parse(key)}") ORDER BY updated DESC`})
+    });
+    const result=z.object({issues:z.array(z.object({key:issueKey,fields:z.object({
+      project:z.object({projectTypeKey:z.string()}),status:z.object({name:z.string()})
+    })})),isLast:z.boolean().optional(),nextPageToken:z.string().optional()}).parse(await read(response));
+    return {items:result.issues.filter(row=>row.fields.project.projectTypeKey==="service_desk")
+      .map(row=>({key:row.key,status:row.fields.status.name})),
+      warning:result.nextPageToken || result.isLast===false ? "Checked the first 50 linked issues." : undefined};
+  } catch {
+    return {items:[],warning:"Linked service issues could not be checked."};
+  }
+}
+
+async function references(id:string) {
+  try {
+    const response=await api.asUser().requestJira(route`/rest/api/3/issue/${id}/remotelink`);
+    const rows=z.array(z.unknown()).parse(await read(response));
+    const links=new Map<string,Reference>();
+    for (const row of rows) {
+      const parsed=z.object({object:z.object({url:z.string()})}).safeParse(row);
+      const ref=parsed.success && reference(parsed.data.object.url);
+      if (ref) links.set(ref.url,ref);
+    }
+    return {items:[...links.values()].slice(0,15),warning:links.size>15 ? "Showing the first 15 references." : undefined};
+  } catch {
+    return {items:[],warning:"Jira remote links unavailable."};
+  }
+}
+
 export async function inspect(key: string, cloud: string, context: {invocationId?:string; operation?:string} = {}): Promise<Report> {
   const checked = new Date().toISOString();
   const today = checked.slice(0,10);
@@ -43,15 +78,18 @@ export async function inspect(key: string, cloud: string, context: {invocationId
     const readGraph = (query:string, variables?:{id:string;after?:string|null}) =>
       api.asUser().requestTeamworkGraph(query, variables);
     const graphContext = {invocationId: context.invocationId, operation: context.operation, target: item.key};
-    const [graph, changes] = await Promise.all([
+    const [graph, changes, linksOut, requests] = await Promise.all([
       issueBlockers(item.id, links, () => blockers(readGraph, cloud, item.id, graphContext)),
-      pullRequests(readGraph, cloud, item.id, graphContext)
+      pullRequests(readGraph, cloud, item.id, graphContext),
+      references(item.id),
+      Array.isArray(links) && links.length===0 ? {items:[]} : serviceRequests(item.key)
     ]);
     console.info(JSON.stringify({source:"teamwork-graph",query:"issueBlockers",target:item.key,
       evidence:graph.source ?? "Teamwork Graph",resultCount:graph.items.length,warning:Boolean(graph.warning)}));
     const work = withDependencies(assess(item,today),links);
     return {target:item.key, checked, work:[work], more:false,
-      graph, changes, children, recommendation:recommend(work,graph)};
+      graph, changes, children, requests,references:linksOut,execution:execution(work,graph,changes,checked),
+      recommendation:recommend(work,graph)};
   }
   const open = await openWork([key],today);
   return {target:key,checked,...open,brief:deliveryBrief(open.work,open.more)};

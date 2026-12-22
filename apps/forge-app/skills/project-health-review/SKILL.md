@@ -16,6 +16,11 @@ Use waitingOn only for Jira dependencies outside the Done category. If open is a
 do not infer completion from a status label. Report partial coverage from brief.partial.
 Treat brief.next as a suggestion, not a commitment. No visible owner is not proof of inactivity.
 Report Graph warnings exactly as returned. A linked code change does not prove that a release shipped.
+Explain execution.score using the returned factors and unknowns, never as percent complete or employee productivity.
+Distinguish a NEEDSWORK review from an approval. Cite PR status only when returned by Teamwork Graph.
+References are Jira remote links, not access to Confluence content or service request details.
+Use requests.items for linked service work. Cite only the returned Jira keys and statuses.
+Never infer a customer, outage, SLA violation or priority from a service link alone.
 If Graph data is temporarily unavailable, say it is temporary and ask the user to retry shortly; do not call it an access restriction.
 If Graph access is denied, report the permission/access problem. Never infer health from missing data.
 State the time and coverage of the review. Cite issue keys and due dates for overdue work.

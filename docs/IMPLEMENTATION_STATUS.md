@@ -64,6 +64,15 @@ Tests belong in backend/app/tests or apps/forge-app/tests, plus installed-site a
 
 ## Development deployment and installation
 
+**Unreleased after 2.3.0:** 47 TypeScript and 35 isolated PostgreSQL
+tests passed. The score, PR review fields, Jira service project lookup
+and product references need live evidence. Slack DMs and Recall.ai
+Meet capture are approval-only, single-site adapters, not unattended
+schedulers. Provider responses were simulated in tests only. The API
+requires migration 010 and bootstrap grants. No connector calls, Forge
+release, Marketplace submission or distribution link created in this pass.
+See [judge walkthrough](JUDGE_DEMO.md).
+
 **2026-12-22, 08:56:56 UTC:** Development 2.3.0 (`fb9f92d`) deployed,
 installation up to date. Signed-in screenshot shows four open tasks,
 one overdue, and four with no owner shown. The API was subsequently

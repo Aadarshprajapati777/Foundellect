@@ -16,6 +16,13 @@ const report = z.object({target:z.string(),checked:z.iso.datetime(),work:z.array
 }))});
 
 export function matchesToolResult(value:unknown,target:string,item:Item) {
+  if (target===item.key) {
+    const scored=z.object({execution:z.object({score:z.number().int().min(0).max(100),
+      possible:z.number().positive(),factors:z.array(z.object({points:z.number().nonnegative()})).nonempty()})}).safeParse(value);
+    if (!scored.success) return false;
+    const {score,possible,factors}=scored.data.execution;
+    if (Math.round(100*factors.reduce((total,f)=>total+f.points,0)/possible)!==score) return false;
+  }
   const parsed=report.safeParse(value);
   return parsed.success && parsed.data.target===target && parsed.data.work.some(w=>
     w.key===item.key && w.id===item.id && w.title===item.fields.summary && w.status===item.fields.status.name);

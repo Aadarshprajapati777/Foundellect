@@ -152,6 +152,20 @@ test("linked pull requests use the Jira issue ARI and preserve the external ID a
   assert.deepEqual(result,{items:[node]});
 });
 
+test("Graph links retain review evidence but never forward signed URLs", async()=>{
+  const node={id:"17",title:"Checkout",status:"OPEN",lastUpdatedAt:"2026-12-22T12:00:00Z",
+    url:"https://bitbucket.org/acme/site/pull-requests/17?private=1",reviewers:[{approvalStatus:"NEEDSWORK"}]};
+  const result=await pullRequests(async query=>{
+    assert.match(query,/reviewers \{ approvalStatus \}/);
+    return {status:200,ok:true,json:async()=>({data:{
+      jiraWorkItemLinkedExternalPullRequests:{edges:[{node}],pageInfo:{hasNextPage:false}}
+    }})};
+  },"site","17");
+  assert.equal(result.items[0].link?.kind,"Bitbucket");
+  assert.equal(result.items[0].reviewers?.[0].approvalStatus,"NEEDSWORK");
+  assert.ok(!JSON.stringify(result).includes("private="));
+});
+
 test("missing linked code changes returns an empty successful result", async()=>{
   const result = await pullRequests(async()=>({
     status:200, ok:true,

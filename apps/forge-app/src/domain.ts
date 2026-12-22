@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { execution, Reference } from "./execution";
 
 export const target = z.string().trim().toUpperCase().max(100)
   .regex(/^[A-Z][A-Z0-9_]*(?:-[1-9]\d*)?$/);
@@ -60,7 +61,8 @@ export type Evidence<T> = {
 export type Blockers = Evidence<{ id: string; key?: string; title: string; status?: string; open?:boolean; source?: "Jira issue links" | "Teamwork Graph" }> & {
   source?: "Jira issue links" | "Teamwork Graph and Jira issue links";
 };
-export type PullRequests = Evidence<{ id: string; title: string }>;
+export type PullRequests = Evidence<{ id:string;title:string;status?:string|null;lastUpdatedAt?:string|null;
+  link?:Reference;reviewers?:{approvalStatus?:string|null}[]|null }>;
 export const childWork = z.object({
   id:issueId,key:issueKey,fields:z.object({
     summary:z.string(),status:z.object({name:z.string(),statusCategory:z.object({key:z.string()})})
@@ -75,6 +77,9 @@ export type TaskPreview = {
 export type Report = {
   target: string; checked: string; work: Work[]; more: boolean;
   brief?:ReturnType<typeof deliveryBrief>;
+  execution?:ReturnType<typeof execution>;
+  references?:Evidence<Reference>;
+  requests?:Evidence<{key:string;status:string}>;
   children?:z.infer<typeof childWork>[];
   graph?: Blockers; changes?: PullRequests; recommendation?: string
 };

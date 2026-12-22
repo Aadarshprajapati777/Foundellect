@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { issueId, issueKey, type Blockers, type PullRequests } from "../domain";
+import { reference } from "../execution";
 
 const query = `query Foundellect_blockersV1($id: ID!, $after: String) {
   jiraWorkItemHierarchy(id: $id, kinds: [BLOCKED_BY], first: 20, after: $after) {
@@ -9,7 +10,7 @@ const query = `query Foundellect_blockersV1($id: ID!, $after: String) {
 }`;
 const pullQuery = `query Foundellect_pullRequestsV1($id: ID!) {
   jiraWorkItemLinkedExternalPullRequests(id: $id, first: 10) {
-    edges { node { ... on ExternalPullRequest { id title } } }
+    edges { node { ... on ExternalPullRequest { id title status lastUpdatedAt url reviewers { approvalStatus } } } }
     pageInfo { hasNextPage }
   }
 }`;
@@ -21,7 +22,9 @@ const blockerEdge = z.object({node:z.object({
   id:z.string(), key:issueKey.optional().catch(undefined), summary:z.string().trim().min(1), status:z.object({name:z.string()}).nullish()
 })});
 const pullPage = z.object({
-  edges: z.array(z.object({ node: z.object({ id: z.string(), title: z.string() }) })),
+  edges: z.array(z.object({ node: z.object({ id:z.string(),title:z.string().nullish(),status:z.string().nullish(),
+    lastUpdatedAt:z.string().nullish(),url:z.string().nullish(),
+    reviewers:z.array(z.object({approvalStatus:z.string().nullish()})).nullish() }) })),
   pageInfo: z.object({hasNextPage: z.boolean()})
 });
 
@@ -121,7 +124,10 @@ export async function pullRequests(read:ReadGraph, cloud:string, id:string, cont
     }
     const errors = asErrors(body.data.errors ?? []);
     const parsed = pullPage.safeParse(body.data.data?.[queryName]);
-    const items = parsed.success ? parsed.data.edges.map(edge=>edge.node) : [];
+    const items = parsed.success ? parsed.data.edges.map(({node:{url,title,...node}})=>{
+      const link=reference(url);
+      return {...node,title:title || "Untitled pull request",...(link ? {link} : {})};
+    }) : [];
     if (errors.length || !parsed.success) {
       const category = errors.length ? classify(res.status, errors) : "invalid_response";
       logGraph({operation:context.operation, query:queryName, invocationId:context.invocationId, target:context.target,

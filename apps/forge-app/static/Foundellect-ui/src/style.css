@@ -1,4 +1,5 @@
 body {margin:0}
+progress {width:100%;height:10px;accent-color:var(--mint,#08775c)}
 .ask {border:1px solid var(--line); border-radius:14px; margin:18px 0; padding:16px}
 .ask label {font-weight:650; margin:0}
 textarea {box-sizing:border-box; width:100%; resize:vertical; margin:8px 0; padding:8px; color:inherit; font:inherit; background:transparent; border:1px solid var(--line); border-radius:6px}

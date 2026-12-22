@@ -1,7 +1,9 @@
-import {useEffect,useState} from "react";
+import {lazy,Suspense,useEffect,useState} from "react";
 import Button from "@atlaskit/button/new";
 import type {Preview,MemoryFact} from "../../../src/resolvers/memory";
 import {request} from "./bridge";
+
+const Connectors=lazy(()=>import("./Connectors").then(module=>({default:module.Connectors})));
 
 export function MemoryReview({context,refresh,items,capture,resume=false}:{context:{key:string;id:string;updated:string};refresh:()=>void;items:MemoryFact[];capture:boolean;resume?:boolean}) {
   const [replace,setReplace] = useState<Record<string,string>>({});
@@ -37,6 +39,9 @@ export function MemoryReview({context,refresh,items,capture,resume=false}:{conte
     <p>Paste a permitted excerpt. Drafts are private for 30 days. Only the quotes you select and their metadata will be shared with this issue.</p>
     <fieldset disabled={busy}>
       {!current && <>
+        <Suspense fallback={<small>Loading connectors...</small>}><Connectors context={context} hasDraft={!!text || !!reference} onImport={(data,ref)=>{
+          setSource(data.kind);setReference(ref);setText(data.text);setAi(false);
+        }}/></Suspense>
         <label>Source <select value={source} onChange={e=>setSource(e.target.value)}>
           <option value="meeting">Meeting</option><option value="slack">Slack</option><option value="founder_chat">Founder chat</option>
         </select></label>
