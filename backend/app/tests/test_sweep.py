@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 from app.tests.test_approval import client, database, signed
 from app.tests.test_connectors import owner
 
@@ -36,3 +38,10 @@ def test_user_tokens_cannot_issue_sweep_without_workspace(owner, signed):
     # The sweep never acts on workspaces outside the token's installation.
     body = issues({"issue": "APP-7", "issue_id": "48"})
     assert client.post(sweep, headers=foreign, json=body).json() == {"suggested": 0}
+
+
+def test_wildcard_owner_allows_first_user_on_a_new_site(signed, database, monkeypatch):
+    monkeypatch.setenv("WORKSPACE_OWNERS", "*")
+    response = client.post("/api/v1/workspace", headers=signed(cloud=str(uuid4())), json={
+        "action": "save", "version": 0, "company": "Test", "timezone": "UTC", "project": "APP"})
+    assert response.status_code == 200 and response.json()["role"] == "owner"

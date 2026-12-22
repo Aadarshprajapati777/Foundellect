@@ -43,7 +43,9 @@ def bootstrap_owner(tx):
     db, workspace, actor, _ = tx
     site = db.execute("SELECT site FROM workspace WHERE id=%s", (workspace,)).fetchone()["site"]
     owners = {entry.strip() for entry in os.getenv("WORKSPACE_OWNERS", "").split(",")}
-    return f"{site}={actor}" in owners
+    # "*" lets a distributed install make its first user the owner; explicit
+    # site=account pairs still restrict who may complete first-time setup.
+    return "*" in owners or f"{site}={actor}" in owners
 
 
 @router.get("")
