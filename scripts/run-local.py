@@ -126,7 +126,7 @@ def main():
         env = dict(os.environ, DATABASE_URL=url.replace("postgres@", "foundellect_api@"),
                    PGPASSWORD=cfg["RUNTIME_PASSWORD"])
         for key in ("FORGE_APP_ID", "FORGE_ENVIRONMENT_ID", "WORKSPACE_OWNERS", "FOUNDER_AI_KEY",
-                    "FOUNDER_AI_MODEL", "MEMORY_EMBED_MODEL", "MEMORY_EMBED_URL"):
+                    "FOUNDER_AI_MODEL", "CEREBRAS_API_KEY", "CEREBRAS_MODEL", "MEMORY_EMBED_MODEL", "MEMORY_EMBED_URL"):
             if key in cfg:
                 env[key] = cfg[key]
         for key in ("OWNER_PASSWORD","RUNTIME_PASSWORD","FORGE_API_TOKEN"):
@@ -153,4 +153,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

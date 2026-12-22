@@ -5,6 +5,7 @@ from threading import Barrier
 from types import SimpleNamespace
 from uuid import uuid4
 
+import httpx
 import jwt
 import psycopg
 import pytest
@@ -70,6 +71,31 @@ def database(monkeypatch):
     assert url.endswith("/foundellect_test")
     monkeypatch.setenv("DATABASE_URL", url)
     return url
+
+
+def test_cerebras_draft_requires_consent_and_matching_issue(signed, database, monkeypatch):
+    fact = dict(subject="WEB-1", predicate="commitment", value="Test payments",
+                fact_kind="commitment", entity_type="jira_issue", entity_key="WEB-1",
+                source_type="meeting", source_id="weekly", source_ref={"issueId":"101"}, confidence=1)
+    saved = client.post("/api/v1/memory/facts", headers=signed(), json={"facts":[fact]})
+    body = dict(issue="WEB-1", issue_id="101", fact_id=saved.json()["items"][0]["id"])
+    path = "/api/v1/memory/task-draft"
+    calls = []
+
+    def post(url, **kwargs):
+        calls.append((url, kwargs["json"]["messages"][-1]["content"]))
+        return httpx.Response(200, request=httpx.Request("POST", url), json={
+            "choices":[{"message":{"content":'{"summary":"Test payments","criteria":"Payment succeeds"}'}}]})
+
+    monkeypatch.setenv("CEREBRAS_API_KEY", "test")
+    monkeypatch.setattr(httpx, "post", post)
+    assert client.post(path, headers=signed(), json=body).status_code == 422
+    body["consent"] = True
+    assert client.post(path, headers=signed(), json={**body,"issue_id":"102"}).status_code == 409
+    assert client.post(path, headers=signed(cloud=str(uuid4())), json=body).status_code == 409
+    assert not calls
+    assert client.post(path, headers=signed(), json=body).json()["criteria"] == "Payment succeeds"
+    assert calls == [("https://api.cerebras.ai/v1/chat/completions", "Test payments")]
 
 
 def test_task_claim_is_bound_to_active_fact_and_one_child(signed, database):

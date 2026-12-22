@@ -4,8 +4,22 @@ import { issueId } from "../domain";
 import { confirmedTask, created, draft, preview, taskFields, taskProposal } from "../task";
 import { approvalRequest, StaleReview } from "./approval";
 import { AccessError, loadIssue } from "./jira";
+import { invokeRemote } from "./remote";
 
 export class TaskError extends Error {}
+
+export async function draftTask(input:unknown) {
+  const {issue,issue_id,updated,fact_id,consent} = draft.omit({summary:true,criteria:true})
+    .extend({consent:z.literal(true)}).parse(input);
+  const parent = await loadIssue(issue);
+  if (parent.id!==issue_id || parent.key!==issue || parent.fields.updated!==updated) throw new StaleReview();
+  const response = await invokeRemote("foundellect",{
+    path:"/api/v1/memory/task-draft",method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({issue,issue_id,fact_id,consent})
+  });
+  if (!response.ok) throw new TaskError("Refresh the issue and check workspace access.");
+  return draft.pick({summary:true,criteria:true}).parse(await response.json());
+}
 
 async function checkParent(plan:z.infer<typeof draft>) {
   const item = await loadIssue(plan.issue);

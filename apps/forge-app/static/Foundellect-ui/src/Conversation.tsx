@@ -86,7 +86,7 @@ export function Conversation() {
           </select>
         </label>
         {!target && chat.available && <p><label><input type="checkbox" checked={ai} disabled={busy}
-          onChange={e=>setAi(e.target.checked)}/> Use Groq AI for free text. Send this message, current answers and previous question to Groq.</label></p>}
+          onChange={e=>setAi(e.target.checked)}/> Send this message, current answers and previous question to the configured AI provider (Cerebras or Groq).</label></p>}
         {!target && !(ai && chat.available) && <p>Local mode. Use labels such as “Product: digital menus” or choose a field above.</p>}
         <textarea aria-label="Your message" value={message} rows={3} maxLength={2000} disabled={busy}
           onChange={e=>setMessage(e.target.value)}/>
@@ -106,4 +106,3 @@ export function Conversation() {
     <p role="status">{busy ? "Checking workspace…" : notice}</p>
   </div>;
 }
-

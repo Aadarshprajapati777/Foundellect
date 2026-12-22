@@ -6,7 +6,7 @@ import { z } from "zod";
 import { issueKey, lookup, projectKey } from "./domain";
 import { approvalHistory, decide, prepare, StaleReview } from "./resolvers/approval";
 import { RemoteError } from "./resolvers/remote";
-import { decideTask, prepareTask, TaskError } from "./resolvers/tasks";
+import { decideTask, draftTask, prepareTask, TaskError } from "./resolvers/tasks";
 import { Conflict, decisionHistory, saveDecision } from "./resolvers/decisions";
 import { AccessError, founderReport, inspect, overview } from "./resolvers/jira";
 import { memoryFacts, saveMemoryFact, reviewMemory, personalMemory } from "./resolvers/memory";
@@ -34,6 +34,7 @@ const operations = {
   inspect:(payload:unknown,cloud:string) => inspect(z.object({key:lookup}).parse(payload).key,cloud),
   prepare,
   prepareTask,
+  draftTask,
   decideTask:(payload:unknown,_cloud:string,actor:string) => decideTask(payload,actor),
   decide:(payload:unknown,_cloud:string,actor:string) => decide(payload,actor)
 };
@@ -45,6 +46,8 @@ for (const [name, run] of Object.entries(operations)) {
       return {data:await run(payload,who.data.cloudId,who.data.accountId)};
     } catch (error) {
       if (error instanceof TaskError) return {error:error.message};
+      if (name==="draftTask" && !(error instanceof StaleReview))
+        return {error:"AI draft unavailable. Check Cerebras configuration or fill in the task manually."};
       if (name.endsWith("Task") && error instanceof AccessError) return {error:"Check parent access and Create issues permission."};
       if (name.endsWith("Task") && !(error instanceof StaleReview || error instanceof RemoteError))
         return {error:"Could not confirm this task. Check Jira and approval history for existing work before continuing."};

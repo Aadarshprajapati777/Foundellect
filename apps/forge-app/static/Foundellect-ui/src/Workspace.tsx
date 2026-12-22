@@ -78,7 +78,7 @@ export function Workspace({review}:{review:(key:string)=>void}) {
           </label>
           <small>Use this line in the backend .env only if this account should own the workspace. Restart the backend and refresh here.</small>
         </div>}
-        <p>Workspace API and database connected · Jira {data.jira ? "read verified" : "read unavailable"} · Groq {data.ai_configured ? "configured, untested" : "not configured"}</p>
+        <p>Workspace API and database connected · Jira {data.jira ? "read verified" : "read unavailable"} · AI {data.ai_configured ? "configured, untested" : "not configured"}</p>
         {data.role==="guest" && !data.invitation && <p>{data.version ?
           "Give the workspace owner your account ID to request an invitation." :
           "Only the backend operator can enable initial setup. Verify the intended owner before configuring access."}</p>}
@@ -121,4 +121,3 @@ export function Workspace({review}:{review:(key:string)=>void}) {
     </>}
   </section>;
 }
-

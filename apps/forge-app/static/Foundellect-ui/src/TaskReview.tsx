@@ -19,11 +19,20 @@ export function TaskReview({context,fact,review}:Props) {
   const [busy,setBusy] = useState(false);
   const [locked,setLocked] = useState(false);
   const sending = useRef(false);
-  async function submit(action:"preview"|"approve"|"reject") {
+  async function submit(action:"draft"|"preview"|"approve"|"reject") {
     if (sending.current || locked) return;
     sending.current = true;
     setBusy(true);setNotice("");
     try {
+      if (action==="draft") {
+        const result = await request<{summary:string;criteria:string}>("draftTask",{
+          issue:context.key,issue_id:context.id,updated:context.updated,fact_id:fact.id,consent:true
+        });
+        if ("error" in result) return setNotice(result.error);
+        setSummary(result.data.summary);setCriteria(result.data.criteria);
+        setNotice("AI suggestion only. Check the scope against the source before approval.");
+        return;
+      }
       if (action==="preview") {
         const result = await request<TaskPreview>("prepareTask",{
           issue:context.key,issue_id:context.id,updated:context.updated,fact_id:fact.id,
@@ -69,6 +78,9 @@ export function TaskReview({context,fact,review}:Props) {
       </div>
     </> : <form onSubmit={e=>{e.preventDefault();void submit("preview");}}>
       <div className="eyebrow">New work under {context.key}</div>
+      <p>Send only this saved quote to Cerebras to draft a title and acceptance criteria, or write your own.</p>
+      <Button type="button" isDisabled={busy || !!criteria || summary!==fact.value.replace(/\s+/g," ").slice(0,240)}
+        onClick={()=>submit("draft")}>Draft with Cerebras</Button>
       <label>Task title<input required maxLength={240} disabled={busy} value={summary} onChange={e=>setSummary(e.target.value)}/></label>
       <label>Description and acceptance criteria<input required maxLength={1000} disabled={busy} value={criteria}
         placeholder="What must be true to call this done?" onChange={e=>setCriteria(e.target.value)}/></label>

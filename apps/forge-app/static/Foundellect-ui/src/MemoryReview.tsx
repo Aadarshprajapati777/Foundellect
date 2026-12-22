@@ -41,7 +41,7 @@ export function MemoryReview({context,refresh,items}:{context:{key:string;id:str
         </select></label>
         <label>Source reference <input value={reference} maxLength={200} onChange={e=>setReference(e.target.value)} placeholder="Sprint review, 21 Dec"/></label>
         <label>Excerpt (up to 20 sentences)<textarea maxLength={6000} rows={4} value={text} onChange={e=>setText(e.target.value)}/></label>
-        <label><input type="checkbox" checked={ai} onChange={e=>setAi(e.target.checked)}/> Send this excerpt to Groq for extraction if configured</label>
+        <label><input type="checkbox" checked={ai} onChange={e=>setAi(e.target.checked)}/> Send this excerpt to the configured AI provider (Cerebras or Groq) for extraction</label>
         <div className="controls">
           <Button isDisabled={busy || !text.trim() || !reference.trim()} onClick={()=>run("preview")}>Extract for review</Button>
           <Button isDisabled={busy} onClick={()=>run("list")}>Resume pending drafts</Button>
@@ -75,4 +75,3 @@ export function MemoryReview({context,refresh,items}:{context:{key:string;id:str
     <p role="status">{busy ? "Checking memory…" : notice}</p>
   </details>;
 }
-
