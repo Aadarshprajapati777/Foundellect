@@ -12,6 +12,7 @@ import { Decisions } from "./Decisions";
 import { FounderReportCard } from "./FounderReport";
 import { MemoryFacts } from "./MemoryFacts";
 import { request } from "./bridge";
+import { withDeadline } from "./deadline";
 import "./style.css";
 
 const time = (iso:string) => new Date(iso).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"});
@@ -67,16 +68,16 @@ function App() {
     async function start() {
       try {
         if (window.parent === window) throw new Error();
-        const {extension} = await view.getContext();
-        setConnected(true);
+        const {extension} = await withDeadline(view.getContext(),15000);
         const initial = extension.issue?.key ?? extension.project?.key;
+        setConnected(true);
         if (extension.project?.key) setProject(extension.project.key);
         if (initial) return review(initial);
         setGlobalPage(true);
         setBusy(false);
       } catch {
         setBusy(false);
-        setNotice("Open Foundellect inside Jira to review work with your account permissions.");
+        setNotice("Could not connect to Jira. Open Foundellect from Jira's Apps menu and check for a consent prompt.");
       }
     }
     void start();
@@ -108,6 +109,7 @@ function App() {
       </div>
     </form>}
     <div role="status">{busy ? "Working..." : notice && <p className="notice">{notice}</p>}</div>
+    {!busy && !connected && <Button onClick={()=>window.location.reload()}>Reload Foundellect</Button>}
     {globalPage && !report && <><Workspace review={review}/><Brief/></>}
     {globalPage && !report && !busy && <Home review={review}/>}
     {report && <>
