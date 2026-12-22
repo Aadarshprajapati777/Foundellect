@@ -62,9 +62,10 @@ export function Conversation() {
         <button className="link" disabled={busy} onClick={()=>run("readChat")}>Reload</button>
       </div>
       {published && <small>These answers have already been shared with the workspace.</small>}
-      {!!chat.turns.length && <details><summary>Recent messages ({chat.turns.length} of {chat.version})</summary>
-        {chat.turns.map((turn,i)=><div key={i}><p><strong>You</strong> · {turn.message}</p><p>{turn.reply}</p></div>)}
+      {chat.turns.length>1 && <details><summary>Earlier messages ({chat.turns.length-1})</summary>
+        {chat.turns.slice(0,-1).map((turn,i)=><div key={i}><p><strong>You</strong> · {turn.message}</p><p>{turn.reply}</p></div>)}
       </details>}
+      {last && <p className="myMessage">{last.message}</p>}
       <p aria-live="polite">{last?.reply ?? (chat.seed ? "Your form answers are below. What would you like to add or change?" :
         "Tell me what you are building, who it helps and what you want to achieve next.")}</p>
       {last?.mode === "fallback" && <p role="alert">AI was unavailable. Local rules processed this message.</p>}

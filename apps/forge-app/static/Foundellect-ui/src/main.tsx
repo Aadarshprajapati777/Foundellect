@@ -5,8 +5,6 @@ import { createRoot } from "react-dom/client";
 import type { Preview, Report, Work } from "../../../src/domain";
 import { Ask } from "./Ask";
 import { Home } from "./Home";
-import { Brief } from "./Brief";
-import { Workspace } from "./Workspace";
 import { ApprovalHistory } from "./ApprovalHistory";
 import { Decisions } from "./Decisions";
 import { FounderReportCard } from "./FounderReport";
@@ -14,6 +12,7 @@ import { MemoryFacts } from "./MemoryFacts";
 import { request } from "./bridge";
 import { withDeadline } from "./deadline";
 import "./style.css";
+import "./studio.css";
 
 const time = (iso:string) => new Date(iso).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"});
 const outcomes:Record<string,string> = {
@@ -94,12 +93,16 @@ function App() {
 
   const work = report?.work[0];
   const locked = busy || !!preview;
-  return <main>
+  return <>
+  {globalPage && <main hidden={!!report} className="studio">
+    <Home review={review} busy={busy} notice={notice}/>
+  </main>}
+  {(!globalPage || report) && <main className={globalPage ? "studio detail" : undefined}>
     <header><img width="32" height="32" alt="" src="./mark.svg"/>Foundellect</header>
     {globalPage && report && <button className="link" disabled={locked} onClick={()=>{
       setKey(""); setReport(undefined); setNotice(""); setProject("");
     }}>&larr; Founder home</button>}
-    <h1>{globalPage && !report ? "Your day in focus" : "Delivery review"}</h1>
+    <h1>Delivery review</h1>
     {connected && <form onSubmit={event => {event.preventDefault(); if (!locked) void review(key)}}>
       <label htmlFor="key">Jira project or issue key</label>
       <div className="controls">
@@ -110,8 +113,6 @@ function App() {
     </form>}
     <div role="status">{busy ? "Working..." : notice && <p className="notice">{notice}</p>}</div>
     {!busy && !connected && <Button onClick={()=>window.location.reload()}>Reload Foundellect</Button>}
-    {globalPage && !report && <><Workspace review={review}/><Brief/></>}
-    {globalPage && !report && !busy && <Home review={review}/>}
     {report && <>
       <Ask target={report.target} disabled={locked}/>
       <div className="meta">Jira &middot; Checked {time(report.checked)}</div>
@@ -184,7 +185,8 @@ function App() {
         <MemoryFacts key={work.id+work.updated} issueKey={work.key} issueId={work.id} updated={work.updated} review={review}/>
       </>}
     </>}
-  </main>;
+  </main>}
+  </>;
 }
 
 createRoot(document.getElementById("root")!).render(<App/>);

@@ -1,0 +1,107 @@
+body:has(.studio) {background:#090a0d}
+.studio {
+  --line:#282a31; --muted:#a1a5b0; --mint:#83f4c2; --panel:#121318;
+  --ds-surface:#0d0e12; --ds-text:#f4f6fa; --ds-text-subtle:var(--muted);
+  --ds-link:var(--mint); --ds-text-warning:#ffb77e; --ds-background-neutral:var(--panel);
+  --ds-background-neutral-hovered:#202129; --ds-border-brand:var(--mint);
+  --ds-background-brand-bold:var(--mint); --ds-text-inverse:#082216;
+  --ds-background-brand-bold-hovered:#a4f9d4;
+  color-scheme:dark; color:var(--ds-text); font:14px/1.5 "Segoe UI Variable","Segoe UI",sans-serif;
+  padding:0; max-width:none; min-height:100vh; background:#090a0d;
+  container-type:inline-size;
+}
+.studio * {box-sizing:border-box}
+.studio.detail {padding:clamp(16px,5vw,60px);max-width:1060px}
+.shell {display:grid;grid-template-columns:188px minmax(0,1fr);min-height:100vh}
+.shell aside {border-right:1px solid #202126;background:#0c0d11;padding:18px 12px}
+.shell header {padding:0 7px 28px;letter-spacing:-.6px}
+.shell header img {background:var(--mint);border-radius:9px}
+.shell nav {display:grid;gap:4px}
+.shell nav button,.metrics button,.workLine,.projectLine,.topline button,.studio .mint {
+  font:inherit;text-align:left;background:none;color:inherit;cursor:pointer;border:0;padding:0
+}
+.shell nav button {display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:7px;color:#b9bcc7;font-weight:500}
+.shell nav button:nth-child(7) {margin-top:20px}
+.shell nav button:hover,.projectLine:hover,.workLine:hover,.metrics button:hover {background:#1a1c22;color:white}
+.shell nav [aria-current] {background:#1d2025;color:white}
+.shell nav [aria-current] svg,.shell nav button:nth-child(7) svg {color:var(--mint)}
+.shell nav b {margin-left:auto;font-size:11px;background:#292c33;border-radius:5px;padding:0 5px}
+.studio button:focus-visible,.studio :is(input,select,textarea):focus-visible {outline:2px solid var(--mint);outline-offset:2px}
+.desk {min-width:0;background:radial-gradient(ellipse at 78% 0%,#10201c66,transparent 45%)}
+.topline,.heading,.panelTitle,.pmStrip {display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.topline {border-bottom:1px solid #1d2024;padding:13px 4%;font-size:13px;color:var(--muted)}
+.topline strong {color:white;font-weight:500}
+.topline form {display:flex;gap:8px;max-width:100%}
+.topline button {font-weight:600;color:var(--mint)}
+.studio button:disabled {opacity:.55;cursor:default}
+.studio :is(input,textarea,select) {background:#0c0d12;border:1px solid #34363e;color:#f2f4fa;border-radius:7px;padding:8px 12px;max-width:100%;font:inherit}
+.studio input[type=checkbox] {min-width:0;accent-color:var(--mint)}
+.topline input {width:184px;padding:6px 10px}
+.desk .home {max-width:1440px;margin:auto;padding:clamp(22px,3cqw,46px) 4%}
+.studio .eyebrow {font-size:10px;letter-spacing:.16em;color:var(--mint)}
+.studio h1 {font-size:clamp(25px,3cqw,38px);margin:6px 0;font-weight:650;letter-spacing:-.05em}
+.studio h2 {font-size:17px;letter-spacing:-.025em;margin:0}
+.studio p {color:#c2c6ce}
+.studio small {font-size:12px;margin:3px 0 0;font-weight:400;color:var(--muted)}
+.studio .link {color:var(--mint);text-decoration:none;font-weight:550;font-size:13px}
+.studio .link:hover {text-decoration:underline}
+.studio .mint {background:var(--mint);padding:9px 15px;color:#09251a;border-radius:8px;font-weight:650;font-size:13px}
+.studio .mint:hover {background:#a7ffdc}
+.home .sync {margin:2px 0 22px}
+.home .controls:not(.sync) {justify-content:flex-start}
+.metrics,.split {display:grid;gap:14px}
+.metrics {grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:18px}
+.metrics button,.studio section,.studio .ask,.studio .notice {border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:20px}
+.metrics button {display:flex;flex-direction:column;justify-content:space-between;gap:16px;font-variant-numeric:tabular-nums}
+.metrics button span {color:#b9bec7;font-size:13px;font-weight:500}
+.metrics strong {font-size:32px;line-height:1;font-weight:600;letter-spacing:-.04em}
+.metrics button:first-child {background:linear-gradient(125deg,#132620,#11191a);border-color:#254537;color:var(--mint)}
+.split {grid-template-columns:minmax(0,1.65fr) minmax(220px,1fr)}
+.split .panel {margin:0}
+.panelTitle {margin-bottom:8px}
+.studio .warn {color:#ffb180}
+.workLine,.projectLine {display:grid;align-items:center;width:100%;gap:12px;padding:15px 6px;grid-template-columns:12px minmax(0,1fr) auto 10px}
+.workLine+.workLine,.projectLine+.projectLine {border-top:1px solid #24262d}
+.workLine strong,.projectLine {font-weight:550}
+.dot {width:9px;height:9px;border:2px solid var(--mint);border-radius:50%}
+.dot.warn {border-color:currentColor}
+.chip {background:#21342e;color:var(--mint);border-radius:6px;padding:4px 9px;font-size:12px;font-weight:550}
+.chip.warn {background:#362620}
+.workLine>span:last-child,.projectLine>span:last-child {color:var(--muted);font-size:19px}
+.projectLine {grid-template-columns:32px 1fr 10px}
+.projectLine b {background:#222d32;border-radius:8px;color:#9dd8e6;padding:7px 0;text-align:center;font-size:12px}
+.studio .pmStrip {background:linear-gradient(105deg,#112520,#101417 70%);border-color:#253932}
+.pmStrip svg {color:var(--mint);width:24px;height:24px}
+.pmStrip div {flex:1;min-width:150px}
+.issuePick {display:block;width:100%;margin-top:8px}
+.studio .notice {border-left:3px solid #ffb180}
+.studio .myMessage {margin-left:auto;width:fit-content;max-width:85%;background:#1e3530;border-radius:14px 14px 2px 14px;padding:10px 16px}
+.studio .memoryReview summary,.studio .workspace summary {color:var(--mint)}
+.studio .workspace legend {color:white}
+.studio .home dl {display:flex;flex-wrap:wrap;gap:20px}
+.studio .home dd {margin:0;font-size:22px}
+@container (max-width:1000px) {
+  .shell {grid-template-columns:158px minmax(0,1fr)}
+  .shell aside {padding-inline:6px}
+  .shell header {font-size:15px}
+  .metrics button,.studio section {padding:15px}
+  .split {grid-template-columns:1fr}
+}
+@container (max-width:760px) {
+  .shell {display:block}
+  .shell aside {padding:12px;border:0}
+  .shell header {padding:0 0 12px}
+  .shell nav {display:flex;overflow-x:auto;padding-bottom:6px}
+  .shell nav button {white-space:nowrap;padding:8px 10px}
+  .shell nav button:nth-child(7) {margin-top:0}
+  .metrics {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .metrics button {gap:8px}
+  .metrics strong {font-size:26px}
+  .topline>span {display:none}
+  .topline form,.topline input {width:100%}
+}
+@container (max-width:450px) {
+  .workLine {grid-template-columns:9px 1fr}
+  .workLine .chip {grid-column:2;justify-self:start}
+  .workLine>span:last-child {display:none}
+}

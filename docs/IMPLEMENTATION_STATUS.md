@@ -64,6 +64,14 @@ Tests belong in backend/app/tests or apps/forge-app/tests, plus installed-site a
 
 ## Development deployment and installation
 
+**2026-12-22, 08:41:35 UTC:** Development 2.2.0 (`d30c6e0`) installed,
+scopes unchanged. User screenshot confirms the signed-in global page
+rendered a founder conversation, one project and four open tasks.
+The new execution dashboard is a subsequent local build. Desktop and
+mobile layout checks used test fixtures, not installed-site evidence.
+Meeting capture accepts pasted excerpts; automatic call attendance and
+Slack check-ins are not connected.
+
 **2026-12-22 update:** Source `43f579a`, development **2.1.0**. Forge deploy
 reported success; `deploy list` confirmed active major 2 created at
 `2026-12-22T08:25:24.646Z`. The December 15 deployment is superseded.

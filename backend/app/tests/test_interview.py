@@ -4,6 +4,12 @@ import pytest
 from app.memory.interview import interview
 
 
+def test_greeting_never_becomes_a_product_answer():
+    answers, reply, mode = interview("Hi!", {}, "What are you building and what problem does it solve?", None, True)
+    assert not answers and mode == "local" and reply.startswith("Hi! What are you building")
+    assert "Who will use it" in interview("hello", {"product":"Menus"}, "", None, False)[1]
+
+
 def test_grounding_and_ambiguity(monkeypatch):
     monkeypatch.setenv("FOUNDER_AI_KEY", "test")
     monkeypatch.setenv("FOUNDER_AI_MODEL", "test")

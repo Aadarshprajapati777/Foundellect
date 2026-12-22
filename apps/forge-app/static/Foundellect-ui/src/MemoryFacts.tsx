@@ -5,7 +5,7 @@ import type {MemoryFact as Fact} from "../../../src/resolvers/memory";
 import {MemoryReview} from "./MemoryReview";
 import {TaskReview} from "./TaskReview";
 
-export function MemoryFacts({issueKey,issueId,updated,review}:{issueKey:string;issueId:string;updated:string;review:(key:string)=>void}) {
+export function MemoryFacts({issueKey,issueId,updated,review,capture=false}:{issueKey:string;issueId:string;updated:string;review:(key:string)=>void;capture?:boolean}) {
   const context = {key:issueKey,id:issueId,updated};
   const [items,setItems] = useState<Fact[]>([]);
   const [history,setHistory] = useState(false);
@@ -65,9 +65,9 @@ export function MemoryFacts({issueKey,issueId,updated,review}:{issueKey:string;i
   }
 
   return <section>
-    <h3>Issue memory</h3>
+    <h3>{capture ? "Meeting notes for "+issueKey : "Issue memory"}</h3>
     <p>Review a meeting or customer request, share the relevant quotes, then plan a Jira subtask from a saved fact.</p>
-    <MemoryReview context={context} refresh={refresh} items={items}/>
+    <MemoryReview context={context} refresh={refresh} items={items} capture={capture}/>
     <p>Search up to 1,000 recent records. The first 50 matches are shown.</p>
     <form className="controls" onSubmit={e=>{e.preventDefault();void load();}}>
       <input aria-label="Search memory" placeholder="Decision, owner or deadline" maxLength={500} value={query}

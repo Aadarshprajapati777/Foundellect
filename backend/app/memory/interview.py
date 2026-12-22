@@ -90,6 +90,10 @@ def local_suggestions(message, answers, question=""):
 
 def interview(message, answers, question, target, use_ai):
     mode = "local"
+    if not target and re.fullmatch(r"(hi|hello|hey)( there)?[!.,? ]*", message.strip(), re.I):
+        next_question = next((q for key, q in QUESTIONS.items() if key not in answers),
+                             "Your brief is ready. What would you like to change?")
+        return answers.copy(), "Hi! " + next_question, mode
     if target:
         result = Suggestions(quotes={target: message})
     elif use_ai and configured():

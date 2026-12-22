@@ -3,7 +3,7 @@ import Button from "@atlaskit/button/new";
 import type {Preview,MemoryFact} from "../../../src/resolvers/memory";
 import {request} from "./bridge";
 
-export function MemoryReview({context,refresh,items}:{context:{key:string;id:string;updated:string};refresh:()=>void;items:MemoryFact[]}) {
+export function MemoryReview({context,refresh,items,capture}:{context:{key:string;id:string;updated:string};refresh:()=>void;items:MemoryFact[];capture:boolean}) {
   const [replace,setReplace] = useState<Record<string,string>>({});
   const [text,setText] = useState("");
   const [source,setSource] = useState("meeting");
@@ -31,7 +31,7 @@ export function MemoryReview({context,refresh,items}:{context:{key:string;id:str
     } catch {setPending([]);setNotice("Could not verify the result. Reload pending drafts.");}
     finally {setBusy(false);setSelected([]);setReplace({});}
   }
-  return <details className="memoryReview">
+  return <details className="memoryReview" open={capture}>
     <summary>Review a conversation or meeting</summary>
     <p>Paste a permitted excerpt. Drafts are private for 30 days. Only the quotes you select and their metadata will be shared with this issue.</p>
     <fieldset disabled={busy}>

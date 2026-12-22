@@ -69,7 +69,7 @@ export function Workspace({review}:{review:(key:string)=>void}) {
         {!data.mapped && data.version>0 && <small>Next step · Map a Jira project</small>}
         {inaccessible && <small>Mapped project unavailable to this account</small>}
       </div>}
-      <details open={manage && !data.version}>
+      <details open>
         <summary>Settings, team and connections</summary>
         <p>Account ID · {data.account}<br/>Site ID · {data.cloud}</p>
         {data.role === "guest" && data.version === 0 && <div>

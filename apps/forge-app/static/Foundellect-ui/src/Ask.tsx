@@ -1,9 +1,10 @@
 import Button from "@atlaskit/button/new";
 import { rovo } from "@forge/bridge";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { questionFor } from "./copilot";
 
 export function Ask({target,disabled}:{target:string;disabled:boolean}) {
+  const questionId = useId();
   const [question,setQuestion] = useState("Why is launch at risk?");
   const [opening,setOpening] = useState(false);
   const [message,setMessage] = useState("");
@@ -29,8 +30,8 @@ export function Ask({target,disabled}:{target:string;disabled:boolean}) {
     event.preventDefault();
     if (!disabled && !opening && question.trim()) void ask();
   }}>
-    <label htmlFor="question">Ask Foundellect about {target}</label>
-    <textarea id="question" maxLength={500} required rows={2} value={question}
+    <label htmlFor={questionId}>Ask Foundellect about {target}</label>
+    <textarea id={questionId} maxLength={500} required rows={2} value={question}
       disabled={opening || disabled} onChange={e=>setQuestion(e.target.value)}/>
     <div className="controls">
       <Button type="submit" isDisabled={!question.trim() || opening || disabled}>

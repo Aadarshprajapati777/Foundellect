@@ -1,9 +1,9 @@
-import {useState} from "react";
+import {useEffect,useState} from "react";
 import Button from "@atlaskit/button/new";
 import {request} from "./bridge";
 import type {approvalHistory} from "../../../src/resolvers/approval";
 
-export function ApprovalHistory({id,review}:{id:string;review:(key:string)=>void}) {
+export function ApprovalHistory({id,review,expanded=false}:{id:string;review:(key:string)=>void;expanded?:boolean}) {
   const [events,setEvents] = useState<Awaited<ReturnType<typeof approvalHistory>>>([]);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
@@ -16,7 +16,8 @@ export function ApprovalHistory({id,review}:{id:string;review:(key:string)=>void
     } catch {setError("Could not check approval history.");}
     finally {setBusy(false);}
   }
-  return <details onToggle={e=>{if(e.currentTarget.open && !busy) void refresh();}}>
+  useEffect(()=>{if (expanded) void refresh();},[expanded,id]);
+  return <details open={expanded} onToggle={e=>{if(!expanded && e.currentTarget.open && !busy) void refresh();}}>
     <summary>My follow-up history and tasks</summary>
     <p>Latest 30 events. Check Jira before retrying an uncertain or unfinished post.</p>
     <Button isDisabled={busy} onClick={refresh}>Refresh history</Button>

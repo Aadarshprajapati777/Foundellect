@@ -13,6 +13,7 @@ export function summarize(page:z.infer<typeof projectPage>, result:{work:Work[];
   return {
     checked:new Date().toISOString(),
     projects:page.values,
+    work:result?.work ?? [],
     next,
     delivery:result && {
       inspected:result.work.length,
